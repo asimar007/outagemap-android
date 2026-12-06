@@ -61,7 +61,7 @@ Every screen has pull to refresh, skeletons while the first check runs, and offl
 
 ## How it works
 
-Browsers block cross-site requests, so the web version of OutageMap checks providers from a server. An Android app has no such restriction, so the phone checks the status pages itself.
+There is no backend: the phone checks the status pages itself, directly and in parallel.
 
 ```mermaid
 flowchart LR
@@ -75,16 +75,16 @@ flowchart LR
     store --> ui["AppShell and pages"]
 ```
 
-- **One check at a time.** The app and the background job share [`Monitor`](app/src/main/java/com/outagemap/app/Monitor.kt), so they share one memory of what was last seen and never alert twice. The app reuses a check under 15 seconds old, and the job reuses one under a minute old. A check you ask for (pull, refresh, `r`) always goes to the network.
+- **One check at a time.** The app and the background job share [`Monitor`](android/app/src/main/java/com/outagemap/app/Monitor.kt), so they share one memory of what was last seen and never alert twice. The app reuses a check under 15 seconds old, and the job reuses one under a minute old. A check you ask for (pull, refresh, `r`) always goes to the network.
 - **Light on data.** Services that share an endpoint are polled once. An HTTP cache lets unchanged pages answer *304 Not Modified*. Each page gets two attempts.
 - **Honest about failure.** A page that doesn't answer shows **No data**, which is not evidence of an outage. If nothing answers at all, the phone is treated as offline. The last good check stays on screen, and a catch-up check runs as soon as Android sees a connection again.
-- **Faithful to the web app.** [`StatusParsers`](app/src/main/java/com/outagemap/app/StatusParsers.kt) and [`StatusChecker`](app/src/main/java/com/outagemap/app/StatusChecker.kt) are a Kotlin port of `web/lib/status-fetcher.ts`. A parity test runs both on about 20,000 status-page responses and requires identical verdicts.
+- **Proven parsers.** [`StatusParsers`](android/app/src/main/java/com/outagemap/app/StatusParsers.kt) and [`StatusChecker`](android/app/src/main/java/com/outagemap/app/StatusChecker.kt) are a Kotlin port of OutageMap's original TypeScript checker, verified against it on about 20,000 status-page responses with identical verdicts.
 
 ---
 
 ## Alerts
 
-A background job checks every 15 or 30 minutes, or every hour, even with the app closed. [`AlertRules`](app/src/main/java/com/outagemap/app/AlertRules.kt) decides what to send, based on what you have actually been told rather than on what changed between two checks:
+A background job checks every 15 or 30 minutes, or every hour, even with the app closed. [`AlertRules`](android/app/src/main/java/com/outagemap/app/AlertRules.kt) decides what to send, based on what you have actually been told rather than on what changed between two checks:
 
 - **One alert per incident**, with the service's logo. After that, only getting worse alerts again. Easing off quietly updates the existing notification.
 - **Nothing missed.** A followed service that is down and that you haven't been told about alerts on the next check. That covers problems that started while the phone was offline, problems already ongoing at the first check, and problems first seen while notifications were blocked.
@@ -104,7 +104,7 @@ Alerts are not instant. Android decides exactly when background jobs run and may
 
 ## Supported services
 
-53 services in 11 categories. The list lives in [`assets/services.json`](app/src/main/assets/services.json), exported from `web/lib/services.ts`.
+53 services in 11 categories. The list lives in [`services.json`](android/app/src/main/assets/services.json).
 
 | Category | # | Services |
 | --- | ---: | --- |
@@ -163,7 +163,7 @@ With a keyboard attached (Chromebooks, tablets, DeX):
 
 ## Design system
 
-Every colour, size, radius and type style is a token in [`Tokens.kt`](app/src/main/java/com/outagemap/app/Tokens.kt), and every screen is assembled from the components in [`Components.kt`](app/src/main/java/com/outagemap/app/Components.kt). A change to a token reaches every screen.
+Every colour, size, radius and type style is a token in [`Tokens.kt`](android/app/src/main/java/com/outagemap/app/Tokens.kt), and every screen is assembled from the components in [`Components.kt`](android/app/src/main/java/com/outagemap/app/Components.kt). A change to a token reaches every screen.
 
 **Rules.** Flat surfaces with 1dp borders. No gradients, glassmorphism or shadows. Small radii. Short motion, and only to show a change. Colour is reserved for status, so it always means status. Switches and buttons are monochrome.
 
@@ -198,7 +198,7 @@ Every colour, size, radius and type style is a token in [`Tokens.kt`](app/src/ma
 | `METRIC` | 24 / 28 sp | 600 | JetBrains Mono |
 | `MONO` / `MONO_SM` | 12 / 16, 11 / 14 sp | 400, 500 | JetBrains Mono |
 
-**Components.** `MetricCard`, `SearchField`, `Segmented`, `ToggleSwitch`, `RadioDot`, `Group` and `SettingRow` (grouped lists), `Callout`, `EmptyState`, `StatusDot` and `StatusBadge`, `ServiceRow`, `ServiceTile`, `FlowGrid`, `BottomNav`, `Snackbar`, `Skeleton`, and the bottom sheets in [`Sheets.kt`](app/src/main/java/com/outagemap/app/Sheets.kt). Motion (easing curves and 120, 200 and 280 ms durations) lives in [`Motion.kt`](app/src/main/java/com/outagemap/app/Motion.kt) and follows the phone's animation setting.
+**Components.** `MetricCard`, `SearchField`, `Segmented`, `ToggleSwitch`, `RadioDot`, `Group` and `SettingRow` (grouped lists), `Callout`, `EmptyState`, `StatusDot` and `StatusBadge`, `ServiceRow`, `ServiceTile`, `FlowGrid`, `BottomNav`, `Snackbar`, `Skeleton`, and the bottom sheets in [`Sheets.kt`](android/app/src/main/java/com/outagemap/app/Sheets.kt). Motion (easing curves and 120, 200 and 280 ms durations) lives in [`Motion.kt`](android/app/src/main/java/com/outagemap/app/Motion.kt) and follows the phone's animation setting.
 
 ---
 
@@ -211,13 +211,12 @@ Every colour, size, radius and type style is a token in [`Tokens.kt`](app/src/ma
 | Android build tools | `aapt2`, `zipalign`, `apksigner`, and `d8` or `dx` | From the Android SDK, or Debian/Ubuntu: `apt install aapt zipalign apksigner dalvik-exchange` |
 | Android platform | API 34 `android.jar` | From the SDK (`platforms;android-34`) |
 | Python | 3 | Used by the build checks |
-| Bun | optional | Refreshes the service list from `web/` when it's present |
 
-From the `android/` folder:
+From the repository root:
 
 ```bash
-ANDROID_HOME=~/Android/Sdk ./scripts/build-apk.sh   # builds, signs and verifies ../dist/outage-map-<version>.apk
-./scripts/test-android.sh                            # unit tests, drawable checks, parser parity (with web/)
+ANDROID_HOME=~/Android/Sdk ./android/scripts/build-apk.sh   # builds, signs and verifies dist/outage-map-<version>.apk
+./android/scripts/test-android.sh                            # unit tests and drawable checks
 ```
 
 | Variable | Default | Use |
@@ -228,7 +227,7 @@ ANDROID_HOME=~/Android/Sdk ./scripts/build-apk.sh   # builds, signs and verifies
 
 The build runs without Gradle: `aapt2` compiles the resources, `kotlinc` compiles the code, `d8` or `dx` converts it to dex, and the APK is aligned, signed with the key in `keystore/` and verified. It prints the package, SDK levels and permissions at the end.
 
-**d8 or dx.** The build uses `d8` when it's installed. Without it, it falls back to `dx`, which can't desugar `invokedynamic`. The app is compiled with class-based lambdas, so its own code never needs desugaring. [`scripts/dex_safety.py`](scripts/dex_safety.py) then proves, by reachability from the app's code, that the few Kotlin standard library methods that use `invokedynamic` are never run. If that ever changes, the build stops and prints the call path.
+**d8 or dx.** The build uses `d8` when it's installed. Without it, it falls back to `dx`, which can't desugar `invokedynamic`. The app is compiled with class-based lambdas, so its own code never needs desugaring. [`scripts/dex_safety.py`](android/scripts/dex_safety.py) then proves, by reachability from the app's code, that the few Kotlin standard library methods that use `invokedynamic` are never run. If that ever changes, the build stops and prints the call path.
 
 **Android Studio.** Open `android/` to build the same app with Gradle (`app/build.gradle`). The only plugin is Kotlin 2.0.21, and there are no library dependencies. The release builds come from `build-apk.sh`, and the Gradle files have not been run.
 
@@ -237,7 +236,7 @@ The build runs without Gradle: `aapt2` compiles the resources, `kotlinc` compile
 ## Tests
 
 ```bash
-./scripts/test-android.sh
+./android/scripts/test-android.sh
 ```
 
 The tests run on the JVM, with no phone or emulator, and cover:
@@ -248,61 +247,66 @@ The tests run on the JVM, with no phone or emulator, and cover:
 - **Notification wording**, and the screen's wording and verdicts.
 - **Filtering and ordering:** search ranking, status scopes, categories, sort order, recent changes.
 - **The real service list:** 53 services, known parsers, HTTPS endpoints, unique names and notification IDs.
-- **Every vector drawable** is checked against a port of Android's own path parser ([`scripts/logos/pathdata.py`](scripts/logos/pathdata.py)), because a path Android can't read crashes the app when it's first drawn.
-- **Parser parity** with the TypeScript original on about 20,000 responses, when `web/` sits next to `android/`.
+- **Every vector drawable** is checked against a port of Android's own path parser ([`scripts/logos/pathdata.py`](android/scripts/logos/pathdata.py)), because a path Android can't read crashes the app when it's first drawn.
 
 ---
 
 ## Project structure
 
 ```text
-android/
-├── app/src/main/
-│   ├── AndroidManifest.xml
-│   ├── assets/
-│   │   ├── services.json            the 53 services
-│   │   └── fonts/                   Inter and JetBrains Mono (subset), with their licences
-│   ├── java/com/outagemap/app/
-│   │   ├── MainActivity.kt          state, checks, permissions, navigation
-│   │   ├── AppShell.kt              app bar, monitoring line, tabs, insets
-│   │   ├── OverviewPage.kt          counts, search, incidents, grid / list
-│   │   ├── ServicesPage.kt          services by category
-│   │   ├── WatchlistPage.kt         followed services
-│   │   ├── SettingsPage.kt          alerts, interval, about
-│   │   ├── Sheets.kt                service details, filters, activity
-│   │   ├── Tokens.kt                design tokens and fonts
-│   │   ├── Components.kt            the component library
-│   │   ├── Ui.kt, Motion.kt         view helpers, motion tokens
-│   │   ├── PullRefresh.kt           pull to refresh
-│   │   ├── ServiceFilter.kt         filtering and ordering (unit tested)
-│   │   ├── StatusMeta.kt            wording and verdicts (unit tested)
-│   │   ├── Monitor.kt               one check at a time, offline handling
-│   │   ├── StatusChecker.kt         fetching, retries, deadline
-│   │   ├── StatusParsers.kt         the 12 status-page formats
-│   │   ├── AlertRules.kt            when to notify
-│   │   ├── Notifier.kt              notifications and channels
-│   │   ├── CheckJobService.kt       the background job
-│   │   ├── Scheduler.kt             scheduling the job
-│   │   ├── Store.kt                 what the phone remembers
-│   │   ├── Snapshot.kt, Status.kt, ServiceInfo.kt, NotifySettings.kt, NotificationText.kt
-│   │   ├── Logos.kt                 generated: service name to logo
-│   │   ├── CrashReport.kt           shows the last crash on the next launch
-│   │   └── BuildInfo.kt             the version
-│   └── res/
-│       ├── drawable/logo_*.xml      53 service logos (vector)
-│       ├── drawable/lucide_*.xml    interface icons (vector)
-│       └── values*/                 window colour, logo fills, theme
-├── scripts/
-│   ├── build-apk.sh                 build, sign, verify
-│   ├── test-android.sh              all tests
-│   ├── dex_safety.py                the dx reachability check
-│   ├── icons/lucide_to_vector.py    Lucide SVG to vector drawable
-│   └── logos/                       logo conversion and the path checker
-├── test/                            unit tests, parity fixtures and oracle
-├── keystore/                        the signing key (private, git-ignored)
-├── app/build.gradle, build.gradle, settings.gradle
-└── README.md
+outage-map/
+├── README.md
+├── .gitignore
+└── android/
+    ├── app/src/main/
+    │   ├── AndroidManifest.xml
+    │   ├── assets/
+    │   │   ├── services.json            the 53 services
+    │   │   └── fonts/                   Inter and JetBrains Mono (subset), with their licences
+    │   ├── java/com/outagemap/app/
+    │   │   ├── MainActivity.kt          state, checks, permissions, navigation
+    │   │   ├── AppShell.kt              app bar, monitoring line, tabs, insets
+    │   │   ├── OverviewPage.kt          counts, search, incidents, grid / list
+    │   │   ├── ServicesPage.kt          services by category
+    │   │   ├── WatchlistPage.kt         followed services
+    │   │   ├── SettingsPage.kt          alerts, interval, about
+    │   │   ├── Sheets.kt                service details, filters, activity
+    │   │   ├── Tokens.kt                design tokens and fonts
+    │   │   ├── Components.kt            the component library
+    │   │   ├── Ui.kt, Motion.kt         view helpers, motion tokens
+    │   │   ├── PullRefresh.kt           pull to refresh
+    │   │   ├── ServiceFilter.kt         filtering and ordering (unit tested)
+    │   │   ├── StatusMeta.kt            wording and verdicts (unit tested)
+    │   │   ├── Monitor.kt               one check at a time, offline handling
+    │   │   ├── StatusChecker.kt         fetching, retries, deadline
+    │   │   ├── StatusParsers.kt         the 12 status-page formats
+    │   │   ├── AlertRules.kt            when to notify
+    │   │   ├── Notifier.kt              notifications and channels
+    │   │   ├── CheckJobService.kt       the background job
+    │   │   ├── Scheduler.kt             scheduling the job
+    │   │   ├── Store.kt                 what the phone remembers
+    │   │   ├── Snapshot.kt, Status.kt, ServiceInfo.kt, NotifySettings.kt, NotificationText.kt
+    │   │   ├── Logos.kt                 service name to logo
+    │   │   ├── CrashReport.kt           shows the last crash on the next launch
+    │   │   └── BuildInfo.kt             the version
+    │   └── res/
+    │       ├── drawable/logo_*.xml      53 service logos (vector)
+    │       ├── drawable/lucide_*.xml    interface icons (vector)
+    │       ├── mipmap-*/                launcher icon
+    │       └── values*/                 window colour, logo fills, theme
+    ├── scripts/
+    │   ├── build-apk.sh                 build, sign, verify
+    │   ├── test-android.sh              all tests
+    │   ├── dex_safety.py                the dx reachability check
+    │   ├── icons/lucide_to_vector.py    Lucide SVG to vector drawable
+    │   └── logos/                       pathdata.py (checks every drawable) and the SVG logo converters
+    ├── test/                            unit tests, and the parser parity fixtures
+    ├── keystore/                        the signing key (private, git-ignored)
+    ├── app/build.gradle, build.gradle, settings.gradle, gradle.properties
+    └── gradle/wrapper/
 ```
+
+The build writes to `build/` and `dist/` at the repository root. Both are git-ignored, as are `android/keystore/` and Android Studio's files.
 
 ---
 
@@ -310,29 +314,38 @@ android/
 
 ### Add a service
 
-1. Add it to `web/lib/services.ts`, with its logo in `web/components/icons`.
-2. Run `./scripts/logos/convert.sh` to convert the logos and regenerate `Logos.kt`. This needs node, npm and python3, and `web/` next to `android/`.
-3. Rebuild. With bun installed, the build exports the new list to `assets/services.json`.
-
-Without `web/`, add the entry to `assets/services.json` by hand, add a vector logo as `res/drawable/logo_<name>.xml`, map it in `Logos.kt`, and run the tests. They check the parser type, the endpoint and the drawable.
+1. Add an entry to [`services.json`](android/app/src/main/assets/services.json):
+   ```json
+   {
+     "name": "Example",
+     "category": "Developer Tools",
+     "url": "https://status.example.com/",
+     "apiUrl": "https://status.example.com/api/v2/status.json",
+     "apiType": "statuspage"
+   }
+   ```
+   `url` is the page people open. `apiUrl` is what the app polls, and `apiType` names its parser: `statuspage`, `atlassian_summary`, `incidentio`, `instatus`, `betterstack`, `statusio`, `rss`, `google`, `heroku`, `slack`, `railway_html` or `flashduty_html`.
+2. Add the official logo as a vector drawable, `android/app/src/main/res/drawable/logo_example.xml`. In Android Studio, use **File → New → Vector Asset → Local file** with the provider's SVG. Then map it in [`Logos.kt`](android/app/src/main/java/com/outagemap/app/Logos.kt): `"Example" to R.drawable.logo_example`.
+3. Update the service count (53) in the catalog checks of [`AppTests.kt`](android/test/kotlin/com/outagemap/app/AppTests.kt).
+4. Run the tests, then rebuild. The tests check the parser type, the HTTPS endpoint, unique names and notification IDs, and that Android can read the logo's paths.
 
 ### Add an interface icon
 
 ```bash
 npm pack lucide-static && tar xzf lucide-static-*.tgz
-python3 scripts/icons/lucide_to_vector.py package/icons app/src/main/res/drawable <icon-name> ...
-python3 scripts/logos/pathdata.py check app/src/main/res/drawable
+python3 android/scripts/icons/lucide_to_vector.py package/icons android/app/src/main/res/drawable <icon-name> ...
+python3 android/scripts/logos/pathdata.py check android/app/src/main/res/drawable
 ```
 
 ### Release an update
 
-1. Bump `VERSION_CODE` and `VERSION_NAME` in [`BuildInfo.kt`](app/src/main/java/com/outagemap/app/BuildInfo.kt). Both builds read them from there.
-2. Run `./scripts/test-android.sh`, then `./scripts/build-apk.sh`.
-3. Publish `dist/outage-map-<version>.apk`.
+1. Bump `VERSION_CODE` and `VERSION_NAME` in [`BuildInfo.kt`](android/app/src/main/java/com/outagemap/app/BuildInfo.kt). Both builds read them from there.
+2. Run `./android/scripts/test-android.sh`, then `./android/scripts/build-apk.sh`.
+3. Attach `dist/outage-map-<version>.apk` to a new release on the repository's **Releases** page (tag it `v<version>`).
 
 ### The signing key
 
-`keystore/` holds the release key and its password. **Every update must be signed with the same key, or Android will refuse to install it over the existing app.** Back the folder up privately. It is git-ignored: never push it to a public repository. If it's missing, the build creates a new key, and that APK can't update existing installs.
+`android/keystore/` holds the release key and its password. **Every update must be signed with the same key, or Android will refuse to install it over the existing app.** Back the folder up privately. It is git-ignored: never push it to a public repository. If it's missing, the build creates a new key, and that APK can't update existing installs.
 
 ---
 
@@ -365,6 +378,6 @@ python3 scripts/logos/pathdata.py check app/src/main/res/drawable
 ## Credits and licences
 
 - Built by **Asim**. Free and open source, no signup.
-- **[Inter](https://github.com/rsms/inter)** and **[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)**: SIL Open Font License 1.1 (licences in [`assets/fonts`](app/src/main/assets/fonts)). They're shipped subset to Latin.
+- **[Inter](https://github.com/rsms/inter)** and **[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)**: SIL Open Font License 1.1 (licences in [`assets/fonts`](android/app/src/main/assets/fonts)). They're shipped subset to Latin.
 - **[Lucide](https://lucide.dev)** icons: ISC License.
 - Service names and logos are trademarks of their owners and are used only to identify each service's status. OutageMap is not affiliated with any of them.

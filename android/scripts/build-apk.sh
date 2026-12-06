@@ -76,7 +76,7 @@ if command -v bun >/dev/null && [ -d "$WEB" ]; then
   [ -d "$WEB/node_modules" ] || (cd "$WEB" && bun install --frozen-lockfile)
   (cd "$WEB" && bun scripts/export-services.ts "$MAIN/assets/services.json")
 else
-  echo "bun or web/ not found: using the committed android/app/src/main/assets/services.json"
+  echo "Using the committed android/app/src/main/assets/services.json"
 fi
 [ -f "$MAIN/assets/services.json" ] || fail "android/app/src/main/assets/services.json is missing"
 
