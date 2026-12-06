@@ -113,9 +113,23 @@ fun corners(top: Float, bottom: Float) = floatArrayOf(top, top, top, top, bottom
 fun Context.surface(radius: Float = Tokens.Radius.LG, fill: Int = Tokens.Color.CARD, border: Int = Tokens.Color.BORDER): GradientDrawable =
     rounded(fill, dpf(radius), border, dp(Tokens.Size.BORDER))
 
-/** Ripple feedback over [content], clipped to [mask]. */
+/**
+ * Sets a background without letting it change the view's padding. Android replaces a view's
+ * padding with its background's, and an InsetDrawable reports its insets as padding, so a ripple
+ * built from inset layers would otherwise wipe out a button's side padding.
+ */
+fun View.setBackgroundKeepingPadding(d: Drawable?) {
+    val l = paddingLeft
+    val t = paddingTop
+    val r = paddingRight
+    val b = paddingBottom
+    background = d
+    setPadding(l, t, r, b)
+}
+
+/** Ripple feedback over [content], clipped to [mask]. The view keeps its own padding. */
 fun ripple(view: View, color: Int, content: Drawable?, mask: Drawable) {
-    view.background = RippleDrawable(csl(color), content, mask)
+    view.setBackgroundKeepingPadding(RippleDrawable(csl(color), content, mask))
 }
 
 /** Makes a view a button: ripple feedback over an optional background, focusable for keyboards. */
@@ -199,7 +213,7 @@ fun accessibleAsButton(view: View) {
 /* ---------- Haptics: subtle, and only where something changed ---------- */
 
 object Haptics {
-    /** A selection changed: a tab, a chip, a segment. */
+    /** A selection changed: a tab, a segment, a filter. */
     fun tick(v: View) {
         v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }

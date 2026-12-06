@@ -160,7 +160,6 @@ class AppShell(private val a: MainActivity) {
             p.frame.applyLayout(side, maxWidth, insets.left, insets.right, bottom)
             p.layout(contentPx)
         }
-        overview.setSide(side)
         (snackbar.view.layoutParams as FrameLayout.LayoutParams).apply {
             val navH = if (keyboard) ime else insets.bottom + a.dp(Tokens.Size.BOTTOM_NAV + Tokens.Size.BORDER)
             bottomMargin = navH + a.dp(Tokens.Space.GAP)

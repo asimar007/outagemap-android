@@ -389,7 +389,7 @@ class FilterSheet(
 
         body.addView(a.groupLabel("Category"))
         val categories = Group(a)
-        val all = listOf<String?>(null) + ServiceFilter.chipCategories(a.services)
+        val all = listOf<String?>(null) + ServiceFilter.categories(a.services)
         for (cat in all) {
             val row = radioRow(cat ?: "All categories", null) {
                 state.category = cat

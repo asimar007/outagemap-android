@@ -24,7 +24,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Checkable
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Switch
@@ -351,89 +350,6 @@ class SearchField(private val c: Context, hint: String) {
         val imm = c.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         imm?.hideSoftInputFromWindow(input.windowToken, 0)
         input.clearFocus()
-    }
-}
-
-/* ---------- Chips ---------- */
-
-/** A filter chip: white when selected, a bordered dark pill when not. 32dp to see, 48dp to touch. */
-class Chip(private val c: Context, label: String) {
-    val view: TextView = c.text(label, Tokens.Type.LABEL, C.TEXT_SECONDARY)
-    private val fill = rounded(C.CARD, c.dpf(Tokens.Radius.SM), C.BORDER, c.dp(Tokens.Size.BORDER))
-    private var on = false
-
-    init {
-        view.gravity = Gravity.CENTER
-        view.minHeight = c.dp(Tokens.Size.TOUCH)
-        view.setPadding(c.dp(12), 0, c.dp(12), 0)
-        val v = c.dp((Tokens.Size.TOUCH - Tokens.Size.CHIP) / 2)
-        ripple(view, C.PRESSED, InsetDrawable(fill, 0, v, 0, v),
-                InsetDrawable(rounded(Color.WHITE, c.dpf(Tokens.Radius.SM)), 0, v, 0, v))
-        view.isClickable = true
-        view.isFocusable = true
-        view.accessibilityDelegate = object : View.AccessibilityDelegate() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.className = android.widget.RadioButton::class.java.name
-                info.isCheckable = true
-                info.isChecked = on
-            }
-        }
-    }
-
-    fun setSelected(selected: Boolean) {
-        if (selected == on && view.isSelected == selected) return
-        on = selected
-        view.isSelected = selected
-        fill.setColor(if (selected) C.TEXT else C.CARD)
-        fill.setStroke(c.dp(Tokens.Size.BORDER), if (selected) C.TEXT else C.BORDER)
-        view.setTextColor(if (selected) C.BG else C.TEXT_SECONDARY)
-    }
-}
-
-/** A horizontally scrolling row of single-choice chips, running out to the screen edges. */
-class ChipRow(private val c: Context, items: List<Pair<String?, String>>, private val onSelect: (String?) -> Unit) {
-    val view = HorizontalScrollView(c)
-    private val chips = LinkedHashMap<String?, Chip>()
-    private val strip = c.row()
-    var selected: String? = null
-        private set
-
-    init {
-        view.isHorizontalScrollBarEnabled = false
-        view.clipToPadding = false
-        view.overScrollMode = View.OVER_SCROLL_NEVER
-        for ((key, label) in items) {
-            val chip = Chip(c, label)
-            chip.view.setOnClickListener {
-                if (selected != key) Haptics.tick(it)
-                select(key, scroll = true)
-                onSelect(key)
-            }
-            chips[key] = chip
-            strip.addView(chip.view, lp(WRAP, WRAP).margins(end = c.dp(Tokens.Space.SM)))
-        }
-        view.addView(strip, FrameLayout.LayoutParams(WRAP, WRAP))
-        select(null, scroll = false)
-    }
-
-    fun has(key: String?) = chips.containsKey(key)
-
-    fun select(key: String?, scroll: Boolean) {
-        selected = if (chips.containsKey(key)) key else null
-        for ((k, chip) in chips) chip.setSelected(k == selected)
-        if (scroll) chips[selected]?.view?.let { v ->
-            view.post { view.smoothScrollTo(maxOf(0, v.left - (view.width - v.width) / 2), 0) }
-        }
-    }
-
-    /** Lines the first chip up with the column while the row still scrolls to the screen edge. */
-    fun setSidePadding(side: Int) {
-        (view.layoutParams as? LinearLayout.LayoutParams)?.apply {
-            marginStart = -side
-            marginEnd = -side
-        }
-        view.setPadding(side, 0, side - c.dp(Tokens.Space.SM), 0)
     }
 }
 

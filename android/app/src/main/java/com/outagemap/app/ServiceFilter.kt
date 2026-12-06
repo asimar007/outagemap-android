@@ -43,27 +43,17 @@ object ServiceFilter {
         }
     }
 
-    /** The categories the chips offer first, in this order, under these short names. */
-    private val PREFERRED = listOf(
-        "Cloud" to "Cloud",
-        "AI" to "AI",
-        "Developer Tools" to "Dev Tools",
-        "Databases" to "Database",
-        "Communication" to "Communication",
-        "CDN & DNS" to "CDN",
-    )
-
-    /** The chip's name for a category: "Developer Tools" reads "Dev Tools". */
-    fun chipLabel(category: String): String = PREFERRED.firstOrNull { it.first == category }?.second ?: category
+    /** The categories listed first, in this order: the infrastructure most people depend on. */
+    private val PREFERRED = listOf("Cloud", "AI", "Developer Tools", "Databases", "Communication", "CDN & DNS")
 
     /**
-     * Categories for the chip row: the preferred ones that exist, then every other category in
-     * first-appearance order, so no service is ever out of reach.
+     * Every category, for the filter sheet and the services page: the preferred ones that exist,
+     * then the others in first-appearance order, so no service is ever out of reach.
      */
-    fun chipCategories(services: List<ServiceInfo>): List<String> {
+    fun categories(services: List<ServiceInfo>): List<String> {
         val present = LinkedHashSet<String>()
         for (s in services) present.add(s.category)
-        val first = PREFERRED.map { it.first }.filter { it in present }
+        val first = PREFERRED.filter { it in present }
         return first + present.filter { it !in first }
     }
 

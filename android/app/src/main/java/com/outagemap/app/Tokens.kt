@@ -64,7 +64,7 @@ object Tokens {
     }
 
     object Radius {
-        /** Chips, inputs, buttons, logo tiles. */
+        /** Inputs, buttons, segments, logo tiles. */
         const val SM = 8f
         /** Service cards and rows. */
         const val MD = 10f
@@ -82,7 +82,6 @@ object Tokens {
         const val STATUS_BAR = 36
         const val BOTTOM_NAV = 64
         const val SEARCH = 44
-        const val CHIP = 32
         /** The column is never wider than this; it centres on tablets. */
         const val MAX_CONTENT = 840
         /** A grid card is never narrower than this; wider screens get more columns. */

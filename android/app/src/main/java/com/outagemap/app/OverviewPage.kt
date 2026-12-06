@@ -14,8 +14,8 @@ import java.util.Date
 private typealias OC = Tokens.Color
 
 /**
- * The overview: four counts, search and category filters, the active incidents (worst first),
- * then every other service as a grid or a list.
+ * The overview: four counts, search (with status, category and sort in the filter sheet), the
+ * active incidents (worst first), then every other service as a grid or a list.
  */
 class OverviewPage(private val a: MainActivity) : Page {
     companion object {
@@ -39,11 +39,6 @@ class OverviewPage(private val a: MainActivity) : Page {
 
     /* Search and filters */
     val search = SearchField(a, "Search services...")
-    private val chips = ChipRow(a, listOf<Pair<String?, String>>(null to "All") +
-            ServiceFilter.chipCategories(services).map { it to ServiceFilter.chipLabel(it) }) { key ->
-        state.category = key
-        renderLists()
-    }
     private val filterLine = a.row()
     private val filterText = a.text("", Tokens.Type.CAPTION, OC.TEXT_SECONDARY).singleLine()
 
@@ -94,22 +89,22 @@ class OverviewPage(private val a: MainActivity) : Page {
         callout.hide()
         col.addView(callout.view, lp().margins(top = a.dp(Tokens.Space.GAP)))
 
-        // Search, chips and the active-filter line.
+        // Search, and a line naming the filters the sheet applied.
         search.onQuery = { q ->
             state.query = q
             renderLists()
         }
         search.onFilter = { a.openFilters(state) { render() } }
         col.addView(search.view, lp().margins(top = a.dp(Tokens.Space.SECTION - 4)))
-        col.addView(chips.view, lp().margins(top = a.dp(Tokens.Space.XS)))
         filterLine.addView(a.icon(R.drawable.lucide_sliders_horizontal, 14, OC.TEXT_MUTED))
         filterLine.addView(filterText, lp(0, WRAP, 1f).margins(start = a.dp(8)))
         filterLine.addView(a.textAction("Clear") {
+            state.category = null
             state.scope = ServiceFilter.Scope.ALL
             state.sort = ServiceFilter.Sort.SEVERITY
             render()
         })
-        col.addView(filterLine, lp())
+        col.addView(filterLine, lp().margins(top = a.dp(Tokens.Space.XS)))
 
         // Active incidents.
         incidentsHeader.addAction(viewAll)
@@ -119,7 +114,7 @@ class OverviewPage(private val a: MainActivity) : Page {
         incidentsSection.addView(incidentsSkeleton, lp())
         incidentsSection.addView(incidentsClear.view, lp())
         incidentsSection.addView(incidentsError.view, lp())
-        col.addView(incidentsSection, lp().margins(top = a.dp(Tokens.Space.GAP)))
+        col.addView(incidentsSection, lp().margins(top = a.dp(Tokens.Space.SM)))
 
         // Other services: a grid or a list, with a toggle.
         gridToggle.setOnClickListener { setGridMode(true, animate = true) }
@@ -141,9 +136,6 @@ class OverviewPage(private val a: MainActivity) : Page {
         setGridMode(gridMode, animate = false)
     }
 
-    /** Lines the chip row up with the column. */
-    fun setSide(side: Int) = chips.setSidePadding(side)
-
     override fun layout(contentWidthPx: Int) {
         val gap = a.dp(Tokens.Space.SM)
         val cols = ((contentWidthPx + gap) / (a.dp(Tokens.Size.MIN_TILE) + gap)).coerceIn(3, 6)
@@ -158,7 +150,7 @@ class OverviewPage(private val a: MainActivity) : Page {
         for ((button, active) in listOf(gridToggle to on, listToggle to !on)) {
             button.imageTintList = csl(if (active) OC.TEXT else OC.TEXT_MUTED)
             val inset = a.dp(4)
-            button.background = android.graphics.drawable.RippleDrawable(csl(OC.PRESSED),
+            ripple(button, OC.PRESSED,
                     if (active) InsetDrawable(rounded(OC.BORDER, a.dpf(Tokens.Radius.SM - 2)), inset) else null,
                     InsetDrawable(rounded(Color.WHITE, a.dpf(Tokens.Radius.SM - 2)), inset))
             button.isSelected = active
@@ -181,8 +173,7 @@ class OverviewPage(private val a: MainActivity) : Page {
         }
         renderCallout(statuses)
         search.setQuery(state.query)
-        search.setFilterActive(state.scope != ServiceFilter.Scope.ALL || state.sort != ServiceFilter.Sort.SEVERITY)
-        chips.select(state.category, scroll = false)
+        search.setFilterActive(state.hasSheetFilters)
         renderLists()
         footer.text = StatusMeta.footerNote(if (a.settings.enabled) a.settings.intervalMinutes else 0)
     }
@@ -237,10 +228,11 @@ class OverviewPage(private val a: MainActivity) : Page {
         val loading = statuses == null && !failed
         val now = System.currentTimeMillis()
 
-        val sheetFilters = state.scope != ServiceFilter.Scope.ALL || state.sort != ServiceFilter.Sort.SEVERITY
+        val sheetFilters = state.hasSheetFilters
         filterLine.visibility = if (sheetFilters) View.VISIBLE else View.GONE
         if (sheetFilters) {
             val parts = ArrayList<String>()
+            state.category?.let { parts.add(it) }
             if (state.scope != ServiceFilter.Scope.ALL) parts.add("Status: ${state.scope.label}")
             if (state.sort != ServiceFilter.Sort.SEVERITY) parts.add("Sorted by ${state.sort.label.lowercase()}")
             filterText.text = parts.joinToString(" · ")
@@ -303,7 +295,7 @@ class OverviewPage(private val a: MainActivity) : Page {
             val q = state.query.trim()
             othersEmpty.show(R.drawable.lucide_search_x, OC.TEXT_SECONDARY,
                     if (q.isNotEmpty()) "No services match “$q”" else "No services in this view",
-                    "Try another name, or a category like Cloud.", "Clear filters") {
+                    "Try another name, or a category like Cloud in the filters.", "Clear filters") {
                 state.reset()
                 search.setQuery("")
                 render()

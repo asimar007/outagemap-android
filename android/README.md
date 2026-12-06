@@ -1,79 +1,370 @@
-# Outage Map for Android
+# OutageMap for Android
 
-The Outage Map status page as a native Android app, written in Kotlin, that notifies you when a service you follow goes down.
+**The status of the 53 cloud, AI and developer services your stack depends on, read straight from each provider's official status page, on your phone. When a service you follow goes down, you get an alert, even with the app closed.**
+
+![Version 3.0.1](https://img.shields.io/badge/version-3.0.1-FAFAFA?labelColor=18181B)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-22C55E?labelColor=18181B&logo=android&logoColor=white)
+![Kotlin 2.0](https://img.shields.io/badge/Kotlin-2.0-3B82F6?labelColor=18181B&logo=kotlin&logoColor=white)
+![No dependencies](https://img.shields.io/badge/dependencies-none-A1A1AA?labelColor=18181B)
+
+No server, no account, no tracking, no WebView. The phone checks the status pages itself, and nothing about you leaves it.
+
+---
+
+## Contents
+
+- [Highlights](#highlights)
+- [Screens](#screens)
+- [How it works](#how-it-works)
+- [Alerts](#alerts)
+- [Supported services](#supported-services)
+- [Install](#install)
+- [Using the app](#using-the-app)
+- [Design system](#design-system)
+- [Build from source](#build-from-source)
+- [Tests](#tests)
+- [Project structure](#project-structure)
+- [Common tasks](#common-tasks)
+- [Privacy](#privacy)
+- [Version history](#version-history)
+- [Credits and licences](#credits-and-licences)
+
+---
+
+## Highlights
+
+- **Fast access to incidents.** Outages come first, then degraded services, then maintenance. Four counts at the top show the whole picture at a glance.
+- **Official sources only.** Every status comes from the provider's own status page or API. Twelve parsers cover Atlassian Statuspage, incident.io, RSS and the custom formats.
+- **Alerts that don't nag.** You get one notification per incident, an update only if it gets worse, and an optional recovery notice. A status page that doesn't answer never triggers an alert.
+- **Built for developers.** The app is a dense, dark dashboard in the spirit of Linear, Vercel and Grafana, with mono numbers and timestamps, keyboard shortcuts, and the source format of every service.
+- **Native and light.** Kotlin on Android's own views, with no AndroidX, no Compose, no WebView and no library dependencies. The APK is about 1.6 MB.
+
+---
+
+## Screens
+
+The app has four tabs, a fixed app bar and a monitoring line.
+
+| Screen | What's on it |
+| --- | --- |
+| **App bar** | The OutageMap mark, the title and subtitle, and a bell that opens the last day's status changes. A red dot on the bell means alerts are on but Android is blocking them. |
+| **Monitoring line** | A status dot with its state (*Monitoring active*, *Connecting*, *Offline*, *Refresh failed*, *Can't reach status pages*), the time of the last check in mono, and a refresh button. |
+| **Overview** | Four counts in a 2×2 grid (operational, degraded, outages, maintenance). Tap a count to filter by it. Below come search with a filter sheet (status, category, sort), the **active incidents**, worst first, and **other services** as a three-column grid or a list. |
+| **Services** | Every service grouped by category, each group with a summary such as *2 of 9 affected*. It has its own search, status segments (All, Issues, Operational, No data) and filter sheet. |
+| **Watchlist** | The services you follow, problems first, and the ones you don't, with one-tap follow and unfollow (and Undo). Following is the same list the alerts use, so the two always agree. |
+| **Settings** | Alerts on or off, what to alert about, the background check interval, battery access, a test notification, and the about section. |
+| **Service sheet** | Opens from any service. It shows the status and what it means, the last change (*Operational → Degraded · 12m ago*), when and where the service was checked, the source format, its alert switch, and a button to its status page. |
+
+Every screen has pull to refresh, skeletons while the first check runs, and offline and error states that keep the last good check on screen. The layout adapts to the screen width: the grid gains columns on large phones and tablets, the counts sit in one row, and content is centred at most 840dp wide.
+
+---
 
 ## How it works
 
-The web app checks providers from a server because browsers block cross-site requests. An Android app has no such restriction, so the phone checks the 53 official status pages itself. It needs no server or account and sends nothing anywhere.
+Browsers block cross-site requests, so the web version of OutageMap checks providers from a server. An Android app has no such restriction, so the phone checks the status pages itself.
 
-- **The screen** is native: Kotlin on the Android framework's own views, with no WebView, AndroidX or Compose. Version 3 is a dark infrastructure dashboard in the spirit of Linear, Vercel and Grafana: flat surfaces with 1dp borders, no gradients or shadows, small radii, dense type, and colour reserved for status. Every colour, size, radius and type style comes from one place (`Tokens.kt`), and every screen is built from one component library (`Components.kt`). Inter is used for words and JetBrains Mono for counts and timestamps (`assets/fonts`, both SIL Open Font License, subset to Latin). Four tabs:
-  - **Overview**: the app bar (OutageMap, the bell), a monitoring line with the last update and a refresh button, four counts (operational, degraded, outages, maintenance) that filter the lists when tapped, search with a filter sheet, category chips, the active incidents (outages before degradations), and every other service as a three-column grid or a list.
-  - **Services**: every service grouped by category with a summary per group ("2 of 9 affected"), its own search, status segments and filter sheet.
-  - **Watchlist**: the services you follow, problems first, and the ones you don't. Following is the notification settings' follow list, so the watchlist and the alerts always agree.
-  - **Settings**: alerts on or off, what to alert about, how often to check in the background, battery access, a test notification, and the about section.
-
-  Tapping any service opens its details in a bottom sheet: status and what it means, the last change, when and where it was checked, its alerts, and its status page. The bell opens the last day's status changes. There is pull to refresh, skeletons while the first check runs, offline and error states that keep the last check on screen, haptic ticks on selections, and a short crossfade between grid and list and between tabs. All motion uses one set of easing curves (`Motion.kt`) and follows the phone's animation setting. The 53 logos are vector drawables converted from `web/components/icons`.
-- **The checking** is a Kotlin port of `web/lib/status-fetcher.ts`. All 12 parsers are tested against the original TypeScript on about 20,000 responses and give identical verdicts.
-- **Notifications** come from a background job that Android runs every 15 or 30 minutes, or every hour, even with the app closed:
-  - You get one alert per incident, with the service's logo, plus an update if it gets worse and an optional recovery notice.
-  - A followed service that is down and that you haven't been told about alerts on the next check. That includes problems that started while the phone was offline, problems already ongoing at the first check, and problems first seen while notifications were blocked.
-  - When the phone gets back online, a check runs as soon as Android allows, instead of waiting for the next interval.
-  - Unfollowing a service or turning alerts off removes its notification.
-  - A status page that doesn't answer never triggers an alert.
-  - Tapping an alert opens the app on that service.
-  - The bell opens the settings. There you can choose major outages only, or outages and degraded performance. You can also turn maintenance and recovery alerts on or off, and follow or unfollow each service.
-
-Alerts are not instant. Android decides exactly when background jobs run, and may hold them back while the phone sleeps. "Allow background checks" in the settings sheet helps. Instant push would need a server and Firebase Cloud Messaging.
-
-## Updating
-
-Version 3.0.0 installs over every earlier version (2.2.0, 2.1.0, 2.0.x and 1.0.0). Users keep their notification settings, followed services, alert history and scheduled background check. The package name, signing key, storage keys, notification channels and IDs, background job ID, launcher icon and notification icon are all unchanged. The app is now always dark, so the light/dark switch of 2.x is gone; its saved choice is left in storage and ignored. The overview remembers grid or list in a new key.
-
-After updating from 2.0.x, a followed service that is down at that moment alerts once, because those versions didn't record which alerts were shown.
-
-## Building
-
-```bash
-ANDROID_HOME=~/Android/Sdk ./android/scripts/build-apk.sh   # → dist/outage-map-<version>.apk
-./android/scripts/test-android.sh                            # unit tests (+ parser parity when web/ is present)
+```mermaid
+flowchart LR
+    open["App open<br/>every minute"] --> monitor
+    job["Background job<br/>every 15, 30 or 60 min"] --> monitor
+    monitor["Monitor<br/>one check at a time"] --> checker["StatusChecker<br/>8 threads, 60 s deadline"]
+    checker --> parsers["12 parsers"]
+    parsers --> rules["AlertRules"]
+    rules --> store[("Store")]
+    rules --> notifier["Notifier"]
+    store --> ui["AppShell and pages"]
 ```
 
-The scripts run from `android/scripts/` or, as before, from a `scripts/` folder at the repository root. The build needs a JDK 17 or newer, the Kotlin compiler (`kotlinc` 2.0 or newer, e.g. `sdk install kotlin`), and Android build tools with platform 34. Set `ANDROID_JAR` to use an `android.jar` outside the SDK, and `KOTLINC` for a compiler that isn't on the PATH. Bun is optional: with it and `web/`, the build refreshes the service list from `web/lib/services.ts`; otherwise it uses the committed `assets/services.json`. The tests need `kotlinc` and python3, plus bun and `web/` for the parity check.
+- **One check at a time.** The app and the background job share [`Monitor`](app/src/main/java/com/outagemap/app/Monitor.kt), so they share one memory of what was last seen and never alert twice. The app reuses a check under 15 seconds old, and the job reuses one under a minute old. A check you ask for (pull, refresh, `r`) always goes to the network.
+- **Light on data.** Services that share an endpoint are polled once. An HTTP cache lets unchanged pages answer *304 Not Modified*. Each page gets two attempts.
+- **Honest about failure.** A page that doesn't answer shows **No data**, which is not evidence of an outage. If nothing answers at all, the phone is treated as offline. The last good check stays on screen, and a catch-up check runs as soon as Android sees a connection again.
+- **Faithful to the web app.** [`StatusParsers`](app/src/main/java/com/outagemap/app/StatusParsers.kt) and [`StatusChecker`](app/src/main/java/com/outagemap/app/StatusChecker.kt) are a Kotlin port of `web/lib/status-fetcher.ts`. A parity test runs both on about 20,000 status-page responses and requires identical verdicts.
 
-The build dexes with `d8` when it is installed. Without it (Debian and Ubuntu package the build tools without d8: `apt install aapt zipalign apksigner dalvik-exchange`), it uses `dx`, which can't desugar `invokedynamic`. The app is compiled with class-based lambdas so its own bytecode has none, and `scripts/dex_safety.py` proves, by reachability from the app's code, that the few Kotlin standard library methods that use it are never run; the build stops if that ever changes.
+---
 
-You can also open `android/` in Android Studio, which builds the same app with Gradle. The only plugin added is Kotlin 2.0.21; the app has no library dependencies. These Gradle files have not been run here.
+## Alerts
 
-To add a service:
+A background job checks every 15 or 30 minutes, or every hour, even with the app closed. [`AlertRules`](app/src/main/java/com/outagemap/app/AlertRules.kt) decides what to send, based on what you have actually been told rather than on what changed between two checks:
 
-1. Add it to `web/lib/services.ts`.
-2. Run `scripts/logos/convert.sh` to convert its logo. This needs node and npm.
-3. Rebuild.
+- **One alert per incident**, with the service's logo. After that, only getting worse alerts again. Easing off quietly updates the existing notification.
+- **Nothing missed.** A followed service that is down and that you haven't been told about alerts on the next check. That covers problems that started while the phone was offline, problems already ongoing at the first check, and problems first seen while notifications were blocked.
+- **Recoveries** post a notice (optional) or clear the alert. So do unfollowing a service and turning alerts off.
+- **No false alarms.** A status page that doesn't answer leaves the last known status in place, so a flaky page can never raise an alert, or raise one again when it comes back.
+- **Tapping an alert** opens the app on that service. **Open status page** goes straight to the provider.
 
-To release an update, bump the two lines in `android/app/src/main/java/com/outagemap/app/BuildInfo.kt`, then rebuild.
+| Channel | Importance | When |
+| --- | --- | --- |
+| Outages and degraded performance | High | A followed service went down or got worse |
+| Scheduled maintenance | Default | A followed service started planned work (off by default) |
+| Recoveries | Default | A followed service is operational again |
 
-## Signing key
+Alerts are not instant. Android decides exactly when background jobs run and may hold them back while the phone sleeps. **Allow background checks** in Settings helps. Instant push would need a server and Firebase Cloud Messaging, which this app avoids by design.
 
-`android/keystore/` holds the key the APK is signed with, and its password. Every future update must be signed with the same key, or Android will refuse to install it over the existing app.
+---
 
-- Back up this folder privately.
-- It is listed in `.gitignore`. Never push it to the public repo.
+## Supported services
 
-## Layout
+53 services in 11 categories. The list lives in [`assets/services.json`](app/src/main/assets/services.json), exported from `web/lib/services.ts`.
 
-- `web/`: the Next.js website, unchanged. Its `lib/services.ts` is still the source of the service list. The app no longer uses `lib/native.ts` or `components/status/notification-settings.tsx`, which bridged to the old WebView. The website runs the same with or without them.
-- `android/app/src/main/java/com/outagemap/app/` (Kotlin):
-  - `StatusParsers` and `StatusChecker`: the status checks.
-  - `AlertRules`: when to notify.
-  - `Notifier`, `CheckJobService` and `Scheduler`: notifications and the background job.
-  - `Monitor` and `Store`: one check at a time, and what the phone remembers.
-  - `Tokens` (colours, spacing, radii, sizes, type), `Motion` (easing and durations), `Ui` (view helpers) and `Components` (metric cards, search, chips, segmented control, switches, grouped lists, callouts, empty states, service rows and tiles, the grid, bottom navigation, snackbar): the design system.
-  - `MainActivity`, `AppShell` (app bar, monitoring line, tabs, insets), `OverviewPage`, `ServicesPage`, `WatchlistPage`, `SettingsPage`, `Sheets` (service details, filters, activity) and `PullRefresh`: the screen.
-  - `StatusMeta`, `ServiceFilter` and `Snapshot`: the screen's wording, verdicts, filtering and ordering, unit tested.
-  - `Logos`: generated by `scripts/logos/convert.sh`.
-  - `CrashReport`: if the app ever crashes, the next launch shows the error with a Copy button instead of closing again.
-- `android/app/src/main/res/`: the window colour and the logos' fills (`values`, `values-night`), the logos (`drawable/logo_*`), the Lucide icons (`drawable/lucide_*`, made by `scripts/icons/lucide_to_vector.py`), and the unchanged launcher and notification icons.
-- `android/test/`: the Kotlin unit tests, and the parity fixtures and oracle.
-- `scripts/logos/pathdata.py`: checks every vector drawable, logos and icons, against a port of Android's own path parser (run by `test-android.sh`).
+| Category | # | Services |
+| --- | ---: | --- |
+| Cloud | 9 | AWS, Google Cloud, Microsoft Azure, DigitalOcean, Vercel, Netlify, Render, Railway, Heroku |
+| AI | 7 | Claude, OpenAI, DeepSeek, Kimi, Groq, Perplexity, Hugging Face |
+| Developer Tools | 12 | GitHub, GitLab, Bitbucket, NPM, Figma, Jira, Notion, Docker, Linear, Clerk, Postman, HashiCorp |
+| Databases | 6 | MongoDB, Supabase, Firebase, PlanetScale, Upstash, Pinecone |
+| Communication | 7 | Slack, Discord, Zoom, Loom, Twilio, Reddit, HubSpot |
+| CDN & DNS | 3 | Cloudflare, Cloudinary, ImageKit |
+| CI/CD | 1 | CircleCI |
+| Email | 3 | SendGrid, Mailgun, Resend |
+| Analytics | 3 | Datadog, Sentry, Grafana |
+| Education | 1 | Udemy |
+| Payments | 1 | Stripe |
 
-The app runs on Android 8.0 and newer.
+37 services use the Atlassian Statuspage API. The others use incident.io (3), RSS (2), Google Cloud's feed (2), Statuspage summaries (2), Instatus, Better Stack, Status.io, Heroku, Slack, Railway and FlashDuty (1 each).
+
+---
+
+## Install
+
+1. Download `outage-map-<version>.apk` to your phone.
+2. Open it, and allow your browser or file manager to install apps when Android asks.
+3. On Android 13 and newer, allow notifications when OutageMap asks. Alerts are the point of the app.
+
+It needs **Android 8.0 (API 26) or newer**. A new version installs over any earlier one (3.0.x, 2.x and the 1.0 WebView version) and keeps your followed services, alert settings, alert history and background schedule.
+
+| Permission | Why |
+| --- | --- |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | To read status pages, and to know when the phone is offline |
+| `POST_NOTIFICATIONS` | To show alerts (Android 13+) |
+| `RECEIVE_BOOT_COMPLETED` | To keep the background check scheduled after a restart |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Only for the optional **Allow background checks** prompt |
+
+---
+
+## Using the app
+
+- **Find a service.** Type in the search bar. It matches names first, then categories ("cloud", "tools"). The sliders icon opens filters for status, category and sort, and a dot on the icon means filters are applied.
+- **Focus on one status.** Tap a count on the Overview, or pick a status in the filter sheet. Tap the same count again to clear it.
+- **Grid or list.** The toggle next to *Other services* switches views. The app remembers your choice.
+- **Follow less.** Unfollow services on the Watchlist tab, or switch alerts off for one service in its sheet.
+- **Back** from any tab returns to the Overview before it leaves the app.
+
+With a keyboard attached (Chromebooks, tablets, DeX):
+
+| Key | Action |
+| --- | --- |
+| `/` or `Ctrl`/`Cmd` + `K` | Search |
+| `j` / `k` | Move to the next or previous service |
+| `o` | Open the focused service's status page |
+| `r` | Refresh now |
+| `1` to `4` | Switch tabs |
+
+---
+
+## Design system
+
+Every colour, size, radius and type style is a token in [`Tokens.kt`](app/src/main/java/com/outagemap/app/Tokens.kt), and every screen is assembled from the components in [`Components.kt`](app/src/main/java/com/outagemap/app/Components.kt). A change to a token reaches every screen.
+
+**Rules.** Flat surfaces with 1dp borders. No gradients, glassmorphism or shadows. Small radii. Short motion, and only to show a change. Colour is reserved for status, so it always means status. Switches and buttons are monochrome.
+
+**Colour** (`Tokens.Color`)
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `BG` | `#09090B` | App background |
+| `CARD` | `#18181B` | Cards, inputs, sheets, rows |
+| `BORDER` | `#27272A` | 1dp borders and dividers |
+| `TEXT` | `#FAFAFA` | Primary text, active tab, primary button |
+| `TEXT_SECONDARY` | `#A1A1AA` | Secondary text |
+| `TEXT_MUTED` | `#71717A` | Placeholders, inactive tabs, zero counts |
+| `OPERATIONAL` | `#22C55E` | Operational |
+| `DEGRADED` | `#F59E0B` | Degraded performance |
+| `OUTAGE` | `#EF4444` | Major outage |
+| `MAINTENANCE` | `#3B82F6` | Under maintenance |
+| `UNKNOWN` | `#71717A` | No data |
+
+**Space and shape.** Screen padding 16dp (24dp from 600dp wide). Component spacing 12dp, with 8dp inside grids and 24dp between sections. Radii are 8dp (inputs, buttons, tiles), 10dp (service cards) and 12dp (metric cards, grouped lists, sheets). Borders are 1dp. Touch targets are at least 48dp.
+
+**Type.** Inter is used for words and JetBrains Mono for counts and timestamps.
+
+| Style | Size / line | Weight | Font |
+| --- | --- | --- | --- |
+| `APP_TITLE` | 16 / 20 sp | 700 | Inter |
+| `SHEET_TITLE` | 16 / 22 sp | 600 | Inter |
+| `SECTION` | 14 / 20 sp | 600 | Inter |
+| `TITLE` | 14 / 20 sp | 500 | Inter |
+| `BODY` / `BODY_SM` | 14 / 20, 13 / 18 sp | 400 | Inter |
+| `LABEL` / `CAPTION` / `MICRO` | 12 / 16, 12 / 16, 11 / 14 sp | 500, 400, 500 | Inter |
+| `METRIC` | 24 / 28 sp | 600 | JetBrains Mono |
+| `MONO` / `MONO_SM` | 12 / 16, 11 / 14 sp | 400, 500 | JetBrains Mono |
+
+**Components.** `MetricCard`, `SearchField`, `Segmented`, `ToggleSwitch`, `RadioDot`, `Group` and `SettingRow` (grouped lists), `Callout`, `EmptyState`, `StatusDot` and `StatusBadge`, `ServiceRow`, `ServiceTile`, `FlowGrid`, `BottomNav`, `Snackbar`, `Skeleton`, and the bottom sheets in [`Sheets.kt`](app/src/main/java/com/outagemap/app/Sheets.kt). Motion (easing curves and 120, 200 and 280 ms durations) lives in [`Motion.kt`](app/src/main/java/com/outagemap/app/Motion.kt) and follows the phone's animation setting.
+
+---
+
+## Build from source
+
+| Tool | Version | Notes |
+| --- | --- | --- |
+| JDK | 17+ | |
+| Kotlin compiler (`kotlinc`) | 2.0+ | e.g. `sdk install kotlin`, or the zip from JetBrains' releases |
+| Android build tools | `aapt2`, `zipalign`, `apksigner`, and `d8` or `dx` | From the Android SDK, or Debian/Ubuntu: `apt install aapt zipalign apksigner dalvik-exchange` |
+| Android platform | API 34 `android.jar` | From the SDK (`platforms;android-34`) |
+| Python | 3 | Used by the build checks |
+| Bun | optional | Refreshes the service list from `web/` when it's present |
+
+From the `android/` folder:
+
+```bash
+ANDROID_HOME=~/Android/Sdk ./scripts/build-apk.sh   # builds, signs and verifies ../dist/outage-map-<version>.apk
+./scripts/test-android.sh                            # unit tests, drawable checks, parser parity (with web/)
+```
+
+| Variable | Default | Use |
+| --- | --- | --- |
+| `ANDROID_HOME` | `~/Android/Sdk` | Finds the newest build tools and the platform |
+| `ANDROID_JAR` | `$ANDROID_HOME/platforms/android-34/android.jar` | An `android.jar` kept outside the SDK |
+| `KOTLINC` / `KOTLIN_HOME` | from `PATH` | A Kotlin compiler that isn't on the PATH |
+
+The build runs without Gradle: `aapt2` compiles the resources, `kotlinc` compiles the code, `d8` or `dx` converts it to dex, and the APK is aligned, signed with the key in `keystore/` and verified. It prints the package, SDK levels and permissions at the end.
+
+**d8 or dx.** The build uses `d8` when it's installed. Without it, it falls back to `dx`, which can't desugar `invokedynamic`. The app is compiled with class-based lambdas, so its own code never needs desugaring. [`scripts/dex_safety.py`](scripts/dex_safety.py) then proves, by reachability from the app's code, that the few Kotlin standard library methods that use `invokedynamic` are never run. If that ever changes, the build stops and prints the call path.
+
+**Android Studio.** Open `android/` to build the same app with Gradle (`app/build.gradle`). The only plugin is Kotlin 2.0.21, and there are no library dependencies. The release builds come from `build-apk.sh`, and the Gradle files have not been run.
+
+---
+
+## Tests
+
+```bash
+./scripts/test-android.sh
+```
+
+The tests run on the JVM, with no phone or emulator, and cover:
+
+- **Alert rules:** one alert per incident, escalation, easing off, recoveries, unfollowing, offline gaps, blocked notifications.
+- **Settings:** storage and lenient parsing.
+- **The checker:** retries, the 60-second deadline, shared endpoints.
+- **Notification wording**, and the screen's wording and verdicts.
+- **Filtering and ordering:** search ranking, status scopes, categories, sort order, recent changes.
+- **The real service list:** 53 services, known parsers, HTTPS endpoints, unique names and notification IDs.
+- **Every vector drawable** is checked against a port of Android's own path parser ([`scripts/logos/pathdata.py`](scripts/logos/pathdata.py)), because a path Android can't read crashes the app when it's first drawn.
+- **Parser parity** with the TypeScript original on about 20,000 responses, when `web/` sits next to `android/`.
+
+---
+
+## Project structure
+
+```text
+android/
+├── app/src/main/
+│   ├── AndroidManifest.xml
+│   ├── assets/
+│   │   ├── services.json            the 53 services
+│   │   └── fonts/                   Inter and JetBrains Mono (subset), with their licences
+│   ├── java/com/outagemap/app/
+│   │   ├── MainActivity.kt          state, checks, permissions, navigation
+│   │   ├── AppShell.kt              app bar, monitoring line, tabs, insets
+│   │   ├── OverviewPage.kt          counts, search, incidents, grid / list
+│   │   ├── ServicesPage.kt          services by category
+│   │   ├── WatchlistPage.kt         followed services
+│   │   ├── SettingsPage.kt          alerts, interval, about
+│   │   ├── Sheets.kt                service details, filters, activity
+│   │   ├── Tokens.kt                design tokens and fonts
+│   │   ├── Components.kt            the component library
+│   │   ├── Ui.kt, Motion.kt         view helpers, motion tokens
+│   │   ├── PullRefresh.kt           pull to refresh
+│   │   ├── ServiceFilter.kt         filtering and ordering (unit tested)
+│   │   ├── StatusMeta.kt            wording and verdicts (unit tested)
+│   │   ├── Monitor.kt               one check at a time, offline handling
+│   │   ├── StatusChecker.kt         fetching, retries, deadline
+│   │   ├── StatusParsers.kt         the 12 status-page formats
+│   │   ├── AlertRules.kt            when to notify
+│   │   ├── Notifier.kt              notifications and channels
+│   │   ├── CheckJobService.kt       the background job
+│   │   ├── Scheduler.kt             scheduling the job
+│   │   ├── Store.kt                 what the phone remembers
+│   │   ├── Snapshot.kt, Status.kt, ServiceInfo.kt, NotifySettings.kt, NotificationText.kt
+│   │   ├── Logos.kt                 generated: service name to logo
+│   │   ├── CrashReport.kt           shows the last crash on the next launch
+│   │   └── BuildInfo.kt             the version
+│   └── res/
+│       ├── drawable/logo_*.xml      53 service logos (vector)
+│       ├── drawable/lucide_*.xml    interface icons (vector)
+│       └── values*/                 window colour, logo fills, theme
+├── scripts/
+│   ├── build-apk.sh                 build, sign, verify
+│   ├── test-android.sh              all tests
+│   ├── dex_safety.py                the dx reachability check
+│   ├── icons/lucide_to_vector.py    Lucide SVG to vector drawable
+│   └── logos/                       logo conversion and the path checker
+├── test/                            unit tests, parity fixtures and oracle
+├── keystore/                        the signing key (private, git-ignored)
+├── app/build.gradle, build.gradle, settings.gradle
+└── README.md
+```
+
+---
+
+## Common tasks
+
+### Add a service
+
+1. Add it to `web/lib/services.ts`, with its logo in `web/components/icons`.
+2. Run `./scripts/logos/convert.sh` to convert the logos and regenerate `Logos.kt`. This needs node, npm and python3, and `web/` next to `android/`.
+3. Rebuild. With bun installed, the build exports the new list to `assets/services.json`.
+
+Without `web/`, add the entry to `assets/services.json` by hand, add a vector logo as `res/drawable/logo_<name>.xml`, map it in `Logos.kt`, and run the tests. They check the parser type, the endpoint and the drawable.
+
+### Add an interface icon
+
+```bash
+npm pack lucide-static && tar xzf lucide-static-*.tgz
+python3 scripts/icons/lucide_to_vector.py package/icons app/src/main/res/drawable <icon-name> ...
+python3 scripts/logos/pathdata.py check app/src/main/res/drawable
+```
+
+### Release an update
+
+1. Bump `VERSION_CODE` and `VERSION_NAME` in [`BuildInfo.kt`](app/src/main/java/com/outagemap/app/BuildInfo.kt). Both builds read them from there.
+2. Run `./scripts/test-android.sh`, then `./scripts/build-apk.sh`.
+3. Publish `dist/outage-map-<version>.apk`.
+
+### The signing key
+
+`keystore/` holds the release key and its password. **Every update must be signed with the same key, or Android will refuse to install it over the existing app.** Back the folder up privately. It is git-ignored: never push it to a public repository. If it's missing, the build creates a new key, and that APK can't update existing installs.
+
+---
+
+## Privacy
+
+- The app checks the status pages from the phone. No server of ours is involved.
+- There is no account and no analytics, and nothing about you is sent anywhere.
+- Requests carry a user agent with the app's name, version and website (`OutageMap/<version> (+https://outagemap.vercel.app)`), and nothing about you.
+- Settings and the last check are stored locally in the app's private storage.
+- If the app crashes, the report stays on the phone until you choose to copy it.
+
+---
+
+## Version history
+
+**3.0.1**
+- Removed the category chip row under the search bar. Category filtering is now in the filter sheet, with status and sort, and the active filters show in one line under the search bar.
+- Fixed buttons and icon buttons losing their padding. Ripple backgrounds built from inset layers replaced it, which made button text touch the edges and icons draw too large.
+
+**3.0.0**
+- Redesigned as a dark infrastructure dashboard: a token-based design system, Inter and JetBrains Mono, four tabs (Overview, Services, Watchlist, Settings), service, filter and activity sheets, grid and list views, skeletons, offline states and haptics.
+- The app is now always dark, so the light/dark switch of 2.x is gone. Its saved choice is kept and ignored.
+
+**2.2.0.** A native Kotlin app, replacing the WebView version. Version 2.0.0 crashed on launch on Android 11 and newer.
+
+**Upgrading.** Every version installs over the earlier ones and keeps settings, followed services, alert history and the background schedule. The package name, signing key, storage keys, notification channels and IDs, background job ID, launcher icon and notification icon have never changed. After an update from 2.0.x, a followed service that is down at that moment alerts once, because those versions didn't record which alerts were shown.
+
+---
+
+## Credits and licences
+
+- Built by **Asim**. Free and open source, no signup.
+- **[Inter](https://github.com/rsms/inter)** and **[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)**: SIL Open Font License 1.1 (licences in [`assets/fonts`](app/src/main/assets/fonts)). They're shipped subset to Latin.
+- **[Lucide](https://lucide.dev)** icons: ISC License.
+- Service names and logos are trademarks of their owners and are used only to identify each service's status. OutageMap is not affiliated with any of them.

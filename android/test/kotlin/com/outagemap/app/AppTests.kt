@@ -479,9 +479,8 @@ object AppTests {
         check("state: reset", st.isDefault && !st.hasSheetFilters)
         check("state: search alone isn't a sheet filter", ServiceFilter.State(query = "a").let { !it.isDefault && !it.hasSheetFilters })
 
-        eq("chips: preferred categories first, under short names, then the rest",
-                "Cloud,AI,Dev Tools,Database,Email", ServiceFilter.chipCategories(svc).joinToString(",") { ServiceFilter.chipLabel(it) })
-        eq("chip label: unknown categories keep their name", "Payments", ServiceFilter.chipLabel("Payments"))
+        eq("categories: preferred ones first, then the rest in catalog order",
+                "Cloud,AI,Developer Tools,Databases,Email", ServiceFilter.categories(svc).joinToString(","))
 
         eq("counts per scope", "7,3,1,1,1,3,1", ServiceFilter.Scope.values().filter { it != ServiceFilter.Scope.ALL }
                 .let { listOf(ServiceFilter.Scope.ALL) + it }.joinToString(",") { ServiceFilter.count(it, svc, statuses).toString() })
@@ -520,10 +519,11 @@ object AppTests {
         eq("unique names", 53, list.map { it.name }.toSet().size)
         eq("unique notification ids", 53, list.map { NotificationText.idFor(it.name) }.toSet().size)
         eq("www. is dropped from hosts", "vercel-status.com", list.first { it.name == "Vercel" }.host())
-        val chips = ServiceFilter.chipCategories(list)
-        eq("chips start with the design's categories", "Cloud,AI,Dev Tools,Database,Communication,CDN",
-                chips.take(6).joinToString(",") { ServiceFilter.chipLabel(it) })
-        eq("chips reach every category", list.map { it.category }.toSet(), chips.toSet())
+        val categories = ServiceFilter.categories(list)
+        eq("categories start with the core infrastructure", "Cloud,AI,Developer Tools,Databases,Communication,CDN & DNS",
+                categories.take(6).joinToString(","))
+        eq("categories reach every service", list.map { it.category }.toSet(), categories.toSet())
+        eq("each category once", categories.size, categories.toSet().size)
         check("every service has a logo name", list.all { it.name.isNotEmpty() })
     }
 }

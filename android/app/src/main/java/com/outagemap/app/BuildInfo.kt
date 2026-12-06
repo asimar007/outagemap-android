@@ -5,6 +5,6 @@ package com.outagemap.app
  * both read these two lines, so bump them here for a new release.
  */
 object BuildInfo {
-    const val VERSION_CODE = 6
-    const val VERSION_NAME = "3.0.0"
+    const val VERSION_CODE = 7
+    const val VERSION_NAME = "3.0.1"
 }

@@ -9,10 +9,18 @@
 # gradient and shape transforms are baked in, clip paths are carried over), convert
 # it with svg2vectordrawable, and finish the XML (post_vd.py).
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-HERE="$ROOT/scripts/logos"
+# Runs from the repository's scripts/logos/ folder or from android/scripts/logos/.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+if [ -d "$HERE/../../app/src/main" ]; then
+  ANDROID_DIR="$(cd "$HERE/../.." && pwd)"
+  ROOT="$(cd "$ANDROID_DIR/.." && pwd)"
+else
+  ROOT="$(cd "$HERE/../.." && pwd)"
+  ANDROID_DIR="$ROOT/android"
+fi
+[ -d "$ROOT/web/components/icons" ] || { echo "error: $ROOT/web (the website, with its icons) is needed next to android/" >&2; exit 1; }
 WORK="$ROOT/build/logos"
-APP="$ROOT/android/app/src/main"
+APP="$ANDROID_DIR/app/src/main"
 rm -rf "$WORK"
 mkdir -p "$WORK/svg" "$WORK/prep" "$WORK/xml" "$WORK/stage"
 

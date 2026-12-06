@@ -69,7 +69,7 @@ class ServicesPage(private val a: MainActivity) : Page {
                 detail = s.host()
             }
         }
-        for (category in ServiceFilter.chipCategories(services)) {
+        for (category in ServiceFilter.categories(services)) {
             val section = Section(category)
             groups[category] = section
             groupsBox.addView(section.view, lp().margins(top = a.dp(Tokens.Space.GAP)))
