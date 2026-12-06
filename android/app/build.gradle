@@ -1,0 +1,59 @@
+// For Android Studio. scripts/build-apk.sh builds the same app without Gradle.
+plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+}
+
+// The version lives in BuildInfo.kt so both builds agree.
+def buildInfo = file("src/main/java/com/outagemap/app/BuildInfo.kt").text
+def appVersionCode = (buildInfo =~ /VERSION_CODE = (\d+)/)[0][1].toInteger()
+def appVersionName = (buildInfo =~ /VERSION_NAME = "([^"]+)"/)[0][1]
+
+def keystoreProps = new Properties()
+def keystorePropsFile = rootProject.file("keystore/keystore.properties")
+if (keystorePropsFile.exists()) keystorePropsFile.withInputStream { keystoreProps.load(it) }
+
+android {
+    namespace "com.outagemap.app"
+    // scripts/build-apk.sh is the canonical build. Keep these SDK levels in sync
+    // with MIN_SDK and TARGET_SDK there.
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.outagemap.app"
+        minSdk 26
+        targetSdk 34
+        versionCode appVersionCode
+        versionName appVersionName
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePropsFile.exists()) {
+                storeFile rootProject.file("keystore/" + keystoreProps["storeFile"])
+                storePassword keystoreProps["storePassword"]
+                keyAlias keystoreProps["keyAlias"]
+                keyPassword keystoreProps["keyPassword"]
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // No debug-key fallback: an update signed with a different key cannot
+            // install over the app. Without the keystore, validateSigningRelease fails.
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        // Matches -jvm-target 1.8 in scripts/build-apk.sh.
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    kotlinOptions {
+        jvmTarget = "1.8"
+    }
+}
+// No dependencies: the app uses only the Android framework (the Kotlin plugin adds the Kotlin standard library).

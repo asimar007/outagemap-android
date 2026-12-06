@@ -1,0 +1,13 @@
+build/
+dist/
+.DS_Store
+__pycache__/
+*.pyc
+*.jks
+# The signing key. Keep a private backup: every future update must be signed with it.
+android/keystore/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/app/build/
+android/.idea/

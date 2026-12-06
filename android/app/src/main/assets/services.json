@@ -1,0 +1,373 @@
+[
+  {
+    "name": "Claude",
+    "category": "AI",
+    "url": "https://status.claude.com/",
+    "apiUrl": "https://status.claude.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "OpenAI",
+    "category": "AI",
+    "url": "https://status.openai.com/",
+    "apiUrl": "https://status.openai.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "DeepSeek",
+    "category": "AI",
+    "url": "https://status.deepseek.com/",
+    "apiUrl": "https://status.deepseek.com/",
+    "apiType": "flashduty_html"
+  },
+  {
+    "name": "Kimi",
+    "category": "AI",
+    "url": "https://status.moonshot.cn/",
+    "apiUrl": "https://status.moonshot.cn/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Groq",
+    "category": "AI",
+    "url": "https://groqstatus.com/",
+    "apiUrl": "https://groqstatus.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Perplexity",
+    "category": "AI",
+    "url": "https://status.perplexity.com/",
+    "apiUrl": "https://status.perplexity.com/summary.json",
+    "apiType": "instatus"
+  },
+  {
+    "name": "Hugging Face",
+    "category": "AI",
+    "url": "https://status.huggingface.co/",
+    "apiUrl": "https://status.huggingface.co/index.json",
+    "apiType": "betterstack"
+  },
+  {
+    "name": "AWS",
+    "category": "Cloud",
+    "url": "https://health.aws.amazon.com/health/status",
+    "apiUrl": "https://status.aws.amazon.com/rss/all.rss",
+    "apiType": "rss"
+  },
+  {
+    "name": "Google Cloud",
+    "category": "Cloud",
+    "url": "https://status.cloud.google.com/",
+    "apiUrl": "https://status.cloud.google.com/incidents.json",
+    "apiType": "google"
+  },
+  {
+    "name": "Microsoft Azure",
+    "category": "Cloud",
+    "url": "https://status.azure.com/",
+    "apiUrl": "https://status.azure.com/en-us/status/feed/",
+    "apiType": "rss"
+  },
+  {
+    "name": "DigitalOcean",
+    "category": "Cloud",
+    "url": "https://status.digitalocean.com/",
+    "apiUrl": "https://status.digitalocean.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Vercel",
+    "category": "Cloud",
+    "url": "https://www.vercel-status.com/",
+    "apiUrl": "https://www.vercel-status.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Netlify",
+    "category": "Cloud",
+    "url": "https://www.netlifystatus.com/",
+    "apiUrl": "https://www.netlifystatus.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Render",
+    "category": "Cloud",
+    "url": "https://status.render.com/",
+    "apiUrl": "https://status.render.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Railway",
+    "category": "Cloud",
+    "url": "https://status.railway.com/",
+    "apiUrl": "https://status.railway.com/",
+    "apiType": "railway_html"
+  },
+  {
+    "name": "GitHub",
+    "category": "Developer Tools",
+    "url": "https://www.githubstatus.com/",
+    "apiUrl": "https://www.githubstatus.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "GitLab",
+    "category": "Developer Tools",
+    "url": "https://status.gitlab.com/",
+    "apiUrl": "https://status.gitlab.com/1.0/status/5b36dc6502d06804c08349f7",
+    "apiType": "statusio"
+  },
+  {
+    "name": "Bitbucket",
+    "category": "Developer Tools",
+    "url": "https://bitbucket.status.atlassian.com/",
+    "apiUrl": "https://bitbucket.status.atlassian.com/api/v2/summary.json",
+    "apiType": "atlassian_summary"
+  },
+  {
+    "name": "NPM",
+    "category": "Developer Tools",
+    "url": "https://status.npmjs.org/",
+    "apiUrl": "https://status.npmjs.org/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Figma",
+    "category": "Developer Tools",
+    "url": "https://status.figma.com/",
+    "apiUrl": "https://status.figma.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Jira",
+    "category": "Developer Tools",
+    "url": "https://jira-software.status.atlassian.com/",
+    "apiUrl": "https://jira-software.status.atlassian.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Notion",
+    "category": "Developer Tools",
+    "url": "https://www.notion-status.com/",
+    "apiUrl": "https://www.notion-status.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Heroku",
+    "category": "Cloud",
+    "url": "https://status.heroku.com/",
+    "apiUrl": "https://status.heroku.com/api/v4/current-status",
+    "apiType": "heroku"
+  },
+  {
+    "name": "Docker",
+    "category": "Developer Tools",
+    "url": "https://www.dockerstatus.com/",
+    "apiUrl": "https://www.dockerstatus.com/proxy/www.dockerstatus.com",
+    "apiType": "incidentio"
+  },
+  {
+    "name": "Linear",
+    "category": "Developer Tools",
+    "url": "https://linearstatus.com/",
+    "apiUrl": "https://linearstatus.com/proxy/linearstatus.com",
+    "apiType": "incidentio"
+  },
+  {
+    "name": "Clerk",
+    "category": "Developer Tools",
+    "url": "https://status.clerk.com/",
+    "apiUrl": "https://status.clerk.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Postman",
+    "category": "Developer Tools",
+    "url": "https://status.postman.com/",
+    "apiUrl": "https://status.postman.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "HashiCorp",
+    "category": "Developer Tools",
+    "url": "https://status.hashicorp.com/",
+    "apiUrl": "https://status.hashicorp.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Cloudflare",
+    "category": "CDN & DNS",
+    "url": "https://www.cloudflarestatus.com/",
+    "apiUrl": "https://www.cloudflarestatus.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Cloudinary",
+    "category": "CDN & DNS",
+    "url": "https://status.cloudinary.com/",
+    "apiUrl": "https://status.cloudinary.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "ImageKit",
+    "category": "CDN & DNS",
+    "url": "https://imagekitio.statuspage.io/",
+    "apiUrl": "https://imagekitio.statuspage.io/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Slack",
+    "category": "Communication",
+    "url": "https://status.slack.com/",
+    "apiUrl": "https://slack-status.com/api/v2.0.0/current",
+    "apiType": "slack"
+  },
+  {
+    "name": "Discord",
+    "category": "Communication",
+    "url": "https://discordstatus.com/",
+    "apiUrl": "https://discordstatus.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Zoom",
+    "category": "Communication",
+    "url": "https://status.zoom.us/",
+    "apiUrl": "https://status.zoom.us/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Loom",
+    "category": "Communication",
+    "url": "https://loom.status.atlassian.com/",
+    "apiUrl": "https://loom.status.atlassian.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Twilio",
+    "category": "Communication",
+    "url": "https://status.twilio.com/",
+    "apiUrl": "https://status.twilio.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Reddit",
+    "category": "Communication",
+    "url": "https://www.redditstatus.com/",
+    "apiUrl": "https://www.redditstatus.com/api/v2/summary.json",
+    "apiType": "atlassian_summary"
+  },
+  {
+    "name": "HubSpot",
+    "category": "Communication",
+    "url": "https://status.hubspot.com/",
+    "apiUrl": "https://status.hubspot.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "CircleCI",
+    "category": "CI/CD",
+    "url": "https://status.circleci.com/",
+    "apiUrl": "https://status.circleci.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "MongoDB",
+    "category": "Databases",
+    "url": "https://status.cloud.mongodb.com/",
+    "apiUrl": "https://status.cloud.mongodb.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Supabase",
+    "category": "Databases",
+    "url": "https://status.supabase.com/",
+    "apiUrl": "https://status.supabase.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Firebase",
+    "category": "Databases",
+    "url": "https://status.firebase.google.com/",
+    "apiUrl": "https://status.firebase.google.com/incidents.json",
+    "apiType": "google"
+  },
+  {
+    "name": "PlanetScale",
+    "category": "Databases",
+    "url": "https://www.planetscalestatus.com/",
+    "apiUrl": "https://www.planetscalestatus.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Upstash",
+    "category": "Databases",
+    "url": "https://status.upstash.com/",
+    "apiUrl": "https://status.upstash.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Pinecone",
+    "category": "Databases",
+    "url": "https://status.pinecone.io/",
+    "apiUrl": "https://status.pinecone.io/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "SendGrid",
+    "category": "Email",
+    "url": "https://status.sendgrid.com/",
+    "apiUrl": "https://status.sendgrid.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Mailgun",
+    "category": "Email",
+    "url": "https://status.mailgun.com/",
+    "apiUrl": "https://status.mailgun.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Resend",
+    "category": "Email",
+    "url": "https://status.resend.com/",
+    "apiUrl": "https://resend-status.com/proxy/resend-status.com",
+    "apiType": "incidentio"
+  },
+  {
+    "name": "Datadog",
+    "category": "Analytics",
+    "url": "https://status.datadoghq.com/",
+    "apiUrl": "https://status.datadoghq.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Sentry",
+    "category": "Analytics",
+    "url": "https://status.sentry.io/",
+    "apiUrl": "https://status.sentry.io/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Grafana",
+    "category": "Analytics",
+    "url": "https://status.grafana.com/",
+    "apiUrl": "https://status.grafana.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Udemy",
+    "category": "Education",
+    "url": "https://status.udemy.com/",
+    "apiUrl": "https://status.udemy.com/api/v2/status.json",
+    "apiType": "statuspage"
+  },
+  {
+    "name": "Stripe",
+    "category": "Payments",
+    "url": "https://status.stripe.com/",
+    "apiUrl": "https://www.stripestatus.com/api/v2/status.json",
+    "apiType": "statuspage"
+  }
+]
