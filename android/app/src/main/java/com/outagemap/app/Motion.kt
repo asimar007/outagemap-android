@@ -6,27 +6,45 @@ import android.view.animation.PathInterpolator
 import kotlin.math.roundToInt
 
 /**
- * Material 3 motion, used everywhere so the whole app moves one way.
- * Animators follow the phone's animation scale, so "Remove animations" turns all of this off.
+ * The motion tokens, used everywhere so the whole app moves one way: short, and only to show
+ * that something changed. Animators follow the phone's animation scale, so "Remove animations"
+ * turns all of this off.
  */
 object Motion {
-    /** Things arriving: fast start, long gentle settle. */
+    /** Things arriving: fast start, gentle settle. */
     val enter = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
     /** Things leaving: gentle start, fast finish. */
     val exit = PathInterpolator(0.3f, 0f, 0.8f, 0.15f)
     /** Things changing in place. */
     val standard = PathInterpolator(0.2f, 0f, 0f, 1f)
 
-    const val SHORT = 150L
-    const val MEDIUM = 300L
-    const val LONG = 450L
+    const val SHORT = 120L
+    const val MEDIUM = 200L
+    const val LONG = 280L
 
-    /** Fades and lifts a view into place. Every property of the view's animator is set, because they persist. */
+    /** Fades a view in with a small lift. Every property of the view's animator is set, because they persist. */
     fun rise(view: View, delay: Long, distance: Float) {
         view.alpha = 0f
         view.translationY = distance
         view.animate().alpha(1f).translationY(0f)
                 .setStartDelay(delay).setDuration(LONG).setInterpolator(enter).start()
+    }
+
+    /** Swaps one view for another with a short crossfade (grid to list, tab to tab). */
+    fun crossfade(out: View, into: View, lift: Float) {
+        out.animate().cancel()
+        into.animate().cancel()
+        if (out.visibility == View.VISIBLE && out !== into) {
+            out.animate().alpha(0f).setStartDelay(0).setDuration(SHORT).setInterpolator(exit)
+                    .withEndAction {
+                        out.visibility = View.GONE
+                        out.alpha = 1f
+                    }.start()
+        }
+        into.alpha = 0f
+        into.translationY = lift
+        into.visibility = View.VISIBLE
+        into.animate().alpha(1f).translationY(0f).setStartDelay(SHORT / 2).setDuration(MEDIUM).setInterpolator(enter).start()
     }
 
     /** Animates from one colour to another, reporting each step. */

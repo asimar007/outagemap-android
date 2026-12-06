@@ -96,6 +96,25 @@ object StatusMeta {
         else -> "no data"
     }
 
+    /** The word under a grid card or in a badge: "Operational", "Degraded", "Outage", "Maintenance", "No data". */
+    fun compactLabel(status: String?): String = when (status) {
+        Status.OPERATIONAL -> "Operational"
+        Status.DEGRADED -> "Degraded"
+        Status.OUTAGE -> "Outage"
+        Status.MAINTENANCE -> "Maintenance"
+        else -> "No data"
+    }
+
+    /** The monitoring line under the app bar: its words, and the status whose colour its dot takes. */
+    class Monitoring(val label: String, val tone: String)
+
+    fun monitoring(hasData: Boolean, failed: Boolean, offline: Boolean): Monitoring = when {
+        failed && offline -> Monitoring("Offline", Status.DEGRADED)
+        failed -> Monitoring(if (hasData) "Refresh failed" else "Can't reach status pages", Status.DEGRADED)
+        !hasData -> Monitoring("Connecting", Status.FETCH_FAILED)
+        else -> Monitoring("Monitoring active", Status.OPERATIONAL)
+    }
+
     /**
      * What a row adds after its status when it changed in the last day:
      * "started 12m ago", "recovered 5m ago", or "was degraded performance 3h ago". Null otherwise.

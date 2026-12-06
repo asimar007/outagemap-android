@@ -1,12 +1,10 @@
 package com.outagemap.app
 
-import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -18,21 +16,23 @@ import kotlin.math.abs
 import kotlin.math.exp
 
 /**
- * Pull down at the top of the page to refresh. The spinner follows the finger with growing
- * resistance; past the threshold it stays and spins until [setRefreshing] (false) is called.
+ * Pull down at the top of a page to refresh. The indicator follows the finger with growing
+ * resistance, ticks once when the pull is far enough, and spins until [setRefreshing] (false).
+ * Flat: a bordered square on the card colour, no shadow.
  */
-class PullRefresh(c: Context, p: Palette, private val scroll: ScrollView) : FrameLayout(c) {
+class PullRefresh(c: Context, private val scroll: ScrollView) : FrameLayout(c) {
     var onRefresh: (() -> Unit)? = null
 
-    private val spinner = Spinner(c, p)
-    private val size = c.dp(40)
-    private val trigger = c.dpf(80f)
-    private val maxPull = c.dpf(140f)
-    private val rest = c.dpf(16f)
+    private val spinner = Spinner(c)
+    private val size = c.dp(36)
+    private val trigger = c.dpf(72f)
+    private val maxPull = c.dpf(128f)
+    private val rest = c.dpf(12f)
     private val slop = ViewConfiguration.get(c).scaledTouchSlop
     private var startX = 0f
     private var startY = 0f
     private var dragging = false
+    private var armed = false
     private var pull = 0f
     var refreshing = false
         private set
@@ -58,7 +58,8 @@ class PullRefresh(c: Context, p: Palette, private val scroll: ScrollView) : Fram
                 val dx = abs(ev.x - startX)
                 if (!dragging && dy > slop && dy > dx * 1.5f && !scroll.canScrollVertically(-1)) {
                     dragging = true
-                    startY = ev.y // start from here, so the spinner doesn't jump
+                    armed = false
+                    startY = ev.y // start from here, so the indicator doesn't jump
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> dragging = false
@@ -76,14 +77,19 @@ class PullRefresh(c: Context, p: Palette, private val scroll: ScrollView) : Fram
                 val f = (pull / trigger).coerceIn(0f, 1f)
                 spinner.translationY = pull - size
                 spinner.alpha = f
-                spinner.scaleX = 0.6f + 0.4f * f
-                spinner.scaleY = spinner.scaleX
                 spinner.progress(f)
-                spinner.rotation = pull * 1.5f
+                spinner.angle = pull * 1.5f
+                if (!armed && pull >= trigger) {
+                    armed = true
+                    Haptics.tick(this)
+                } else if (armed && pull < trigger) {
+                    armed = false
+                }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 dragging = false
                 if (pull >= trigger && ev.actionMasked == MotionEvent.ACTION_UP) {
+                    Haptics.confirm(this)
                     setRefreshing(true)
                     onRefresh?.invoke()
                 } else {
@@ -101,7 +107,7 @@ class PullRefresh(c: Context, p: Palette, private val scroll: ScrollView) : Fram
         spinner.animate().cancel()
         if (on) {
             spinner.progress(1f)
-            spinner.animate().translationY(rest).alpha(1f).scaleX(1f).scaleY(1f)
+            spinner.animate().translationY(rest).alpha(1f)
                     .setStartDelay(0).setDuration(Motion.MEDIUM).setInterpolator(Motion.standard).start()
             spinner.spin(true)
         } else {
@@ -110,7 +116,7 @@ class PullRefresh(c: Context, p: Palette, private val scroll: ScrollView) : Fram
     }
 
     private fun hide() {
-        spinner.animate().alpha(0f).scaleX(0.4f).scaleY(0.4f)
+        spinner.animate().alpha(0f).translationY(-size.toFloat() / 2)
                 .setStartDelay(0).setDuration(Motion.SHORT).setInterpolator(Motion.exit)
                 .withEndAction {
                     spinner.spin(false)
@@ -119,28 +125,31 @@ class PullRefresh(c: Context, p: Palette, private val scroll: ScrollView) : Fram
                 .start()
     }
 
-    /** A round surface with a primary-coloured arc, as Material's pull-to-refresh draws it. */
-    private class Spinner(c: Context, p: Palette) : View(c) {
+    /** A bordered square with a white arc that grows with the pull. */
+    private class Spinner(c: Context) : View(c) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = c.dpf(3f)
+            strokeWidth = c.dpf(2f)
             strokeCap = Paint.Cap.ROUND
-            color = p.primary
+            color = Tokens.Color.TEXT
         }
         private val rect = RectF()
         private var sweep = 30f
-        private val turn = ObjectAnimator.ofFloat(this, View.ROTATION, 0f, 360f).apply {
-            duration = 900
+        /** The arc turns; the square around it stays still. */
+        var angle = 0f
+            set(value) {
+                field = value
+                invalidate()
+            }
+        private val turn = ValueAnimator.ofFloat(0f, 360f).apply {
+            duration = 800
             repeatCount = ValueAnimator.INFINITE
             interpolator = LinearInterpolator()
+            addUpdateListener { angle = it.animatedValue as Float }
         }
 
         init {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(p.card)
-            }
-            elevation = c.dpf(3f)
+            background = c.surface(Tokens.Radius.SM)
         }
 
         fun progress(f: Float) {
@@ -157,9 +166,9 @@ class PullRefresh(c: Context, p: Palette, private val scroll: ScrollView) : Fram
         }
 
         override fun onDraw(canvas: Canvas) {
-            val inset = context.dpf(11f)
+            val inset = context.dpf(10f)
             rect.set(inset, inset, width - inset, height - inset)
-            canvas.drawArc(rect, -90f, sweep, false, paint)
+            canvas.drawArc(rect, angle - 90f, sweep, false, paint)
         }
 
         override fun onDetachedFromWindow() {

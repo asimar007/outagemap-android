@@ -10,9 +10,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -25,12 +22,6 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.KeyEvent
-import android.view.View
-import android.view.ViewAnimationUtils
-import android.view.ViewTreeObserver
-import android.widget.Button
-import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.Toast
 import java.io.IOException
@@ -38,9 +29,9 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * The Outage Map screen, built with Android's own views (no WebView), plus the
- * notification permission and battery prompts. The checks and alerts live in
- * Monitor, AlertRules and Notifier, which the background job shares.
+ * The Outage Map screen, built with Android's own views (no WebView), plus the notification
+ * permission and battery prompts. The checks and alerts live in Monitor, AlertRules and Notifier,
+ * which the background job shares. The screen itself is AppShell and its pages.
  */
 class MainActivity : Activity() {
     companion object {
@@ -54,23 +45,23 @@ class MainActivity : Activity() {
         private const val POLL_MS = 60_000L
         private const val DEDUPE_MS = 5_000L
         private const val REQUEST_NOTIFICATIONS = 1
-        private const val KEY_EXPANDED = "expanded"
+        private const val KEY_TAB = "tab"
         private const val KEY_SCROLL = "scrollY"
-        private const val KEY_FILTER = "filter"
-
-        /** The screen as it looked just before a theme switch, revealed away by the new theme. */
-        private var themeShot: Bitmap? = null
-        private var revealX = 0
-        private var revealY = 0
+        private const val KEY_QUERY = "query"
+        private const val KEY_CATEGORY = "category"
+        private const val KEY_SCOPE = "scope"
+        private const val KEY_SORT = "sort"
+        private const val KEY_SERVICES_QUERY = "servicesQuery"
+        private const val KEY_SERVICES_CATEGORY = "servicesCategory"
+        private const val KEY_SERVICES_SCOPE = "servicesScope"
+        private const val KEY_SERVICES_SORT = "servicesSort"
     }
 
     class DeviceState(val permission: String, val backgroundRestricted: Boolean)
 
-    lateinit var palette: Palette
-        private set
     lateinit var services: List<ServiceInfo>
         private set
-    lateinit var dashboard: Dashboard
+    lateinit var shell: AppShell
         private set
     var settings = NotifySettings()
         private set
@@ -79,17 +70,19 @@ class MainActivity : Activity() {
         private set
     var error: String? = null
         private set
+    /** The last check failed because the phone had no connection (not because a page misbehaved). */
+    var offline = false
+        private set
     var validating = false
         private set
     var device = DeviceState(PERMISSION_GRANTED, false)
         private set
 
-    /** False while the crash report screen is shown instead of the dashboard. */
+    /** False while the crash report screen is shown instead of the app. */
     private val ready: Boolean
-        get() = ::dashboard.isInitialized
+        get() = ::shell.isInitialized
 
-    private var search: SearchDialog? = null
-    private var sheet: SettingsSheet? = null
+    private var sheet: BottomSheet? = null
     private val handler = Handler(Looper.getMainLooper())
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
     private var refreshing = false
@@ -113,27 +106,28 @@ class MainActivity : Activity() {
     }
     private val tick = object : Runnable {
         override fun run() {
-            dashboard.tick(System.currentTimeMillis())
+            val now = System.currentTimeMillis()
+            shell.tick(now)
+            sheet?.takeIf { it.isShowing }?.tick(now)
             handler.postDelayed(this, 1000)
         }
     }
 
-    /** The in-app theme switch overrides the phone's light or dark setting. */
+    /**
+     * The design is dark-only: the resources are always read in night mode, so the logos pick
+     * their light-on-dark colours (values-night) whatever the phone's setting.
+     */
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
-        val theme = Store.theme(newBase)
-        if (theme != Store.THEME_SYSTEM) {
-            val config = Configuration()
-            config.uiMode = if (theme == Store.THEME_DARK) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
-            applyOverrideConfiguration(config)
-        }
+        val config = Configuration()
+        config.uiMode = Configuration.UI_MODE_NIGHT_YES or (newBase.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv())
+        applyOverrideConfiguration(config)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashReport.install(this)
         Fonts.init(this)
-        palette = Palette(this)
         CrashReport.take(this)?.let { report ->
             showCrash(report)
             return
@@ -149,68 +143,19 @@ class MainActivity : Activity() {
             emptyList()
         }
         readDevice()
-        dashboard = Dashboard(this)
-        // A theme switch leaves a picture of the old screen underneath, for the reveal.
-        val shell = FrameLayout(this)
-        val shot = themeShot
-        themeShot = null
-        val cover = shot?.let { bitmap ->
-            ImageView(this).apply {
-                setImageBitmap(bitmap)
-                scaleType = ImageView.ScaleType.MATRIX
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            }
-        }
-        if (cover != null) shell.addView(cover, FrameLayout.LayoutParams(MATCH, MATCH))
-        shell.addView(dashboard.root, FrameLayout.LayoutParams(MATCH, MATCH))
-        setContentView(shell)
+        shell = AppShell(this)
+        setContentView(shell.root)
         // Only now: the window's decor exists once there is content (see Window.edgeToEdge).
-        window.edgeToEdge(palette.dark)
-        dashboard.root.setOnApplyWindowInsetsListener { _, insets ->
-            dashboard.applyInsets(barInsets(insets))
+        window.edgeToEdge()
+        shell.root.setOnApplyWindowInsetsListener { _, insets ->
+            shell.applyInsets(windowInsets(insets))
             insets
         }
-        dashboard.render()
-        if (savedInstanceState != null) {
-            dashboard.restore(savedInstanceState.getStringArrayList(KEY_EXPANDED) ?: emptyList(),
-                    savedInstanceState.getInt(KEY_SCROLL), savedInstanceState.getString(KEY_FILTER))
-        }
-        when {
-            cover != null -> reveal(dashboard.root, cover)
-            savedInstanceState == null -> dashboard.enter()
-        }
+        if (savedInstanceState != null) restore(savedInstanceState)
+        shell.render()
+        if (savedInstanceState == null) shell.enter()
         handleIntent(intent)
         if (savedInstanceState == null) maybeAskForNotifications()
-    }
-
-    /** The new theme spreads out in a circle from the button that was tapped, over the old one. */
-    private fun reveal(content: View, cover: View) {
-        content.visibility = View.INVISIBLE
-        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
-            override fun onPreDraw(): Boolean {
-                content.viewTreeObserver.removeOnPreDrawListener(this)
-                val removeCover = { (cover.parent as? android.view.ViewGroup)?.removeView(cover) }
-                try {
-                    val x = revealX.coerceIn(0, content.width)
-                    val y = revealY.coerceIn(0, content.height)
-                    val radius = Math.hypot(maxOf(x, content.width - x).toDouble(), maxOf(y, content.height - y).toDouble()).toFloat()
-                    val anim = ViewAnimationUtils.createCircularReveal(content, x, y, 0f, radius)
-                    anim.duration = 550
-                    anim.interpolator = Motion.standard
-                    anim.addListener(object : android.animation.AnimatorListenerAdapter() {
-                        override fun onAnimationEnd(animation: android.animation.Animator) {
-                            removeCover()
-                        }
-                    })
-                    content.visibility = View.VISIBLE
-                    anim.start()
-                } catch (e: RuntimeException) {
-                    content.visibility = View.VISIBLE
-                    removeCover()
-                }
-                return true
-            }
-        })
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -234,7 +179,7 @@ class MainActivity : Activity() {
         Scheduler.sync(this)
         // Permission or battery settings may have changed while we were away.
         readDevice()
-        dashboard.render()
+        shell.render()
         sheet?.update()
         refresh(force = false)
         handler.removeCallbacks(poll)
@@ -266,24 +211,49 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         worker.shutdown() // a check already running finishes (and can still notify)
-        search?.dismissNow()
         sheet?.dismissNow()
         super.onDestroy()
     }
 
+    /* ---------- Saved state: the tab, its scroll, and both lists' filters ---------- */
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         if (!ready) return
-        outState.putStringArrayList(KEY_EXPANDED, ArrayList(dashboard.expandedNames()))
-        outState.putInt(KEY_SCROLL, dashboard.scroll.scrollY)
-        outState.putString(KEY_FILTER, dashboard.currentFilter())
+        outState.putInt(KEY_TAB, shell.tab)
+        outState.putInt(KEY_SCROLL, shell.currentScroll().scrollY)
+        save(outState, shell.overview.state, KEY_QUERY, KEY_CATEGORY, KEY_SCOPE, KEY_SORT)
+        save(outState, shell.servicesPage.state, KEY_SERVICES_QUERY, KEY_SERVICES_CATEGORY, KEY_SERVICES_SCOPE, KEY_SERVICES_SORT)
+    }
+
+    private fun save(b: Bundle, s: ServiceFilter.State, q: String, c: String, sc: String, so: String) {
+        b.putString(q, s.query)
+        b.putString(c, s.category)
+        b.putString(sc, s.scope.name)
+        b.putString(so, s.sort.name)
+    }
+
+    private fun load(b: Bundle, s: ServiceFilter.State, q: String, c: String, sc: String, so: String) {
+        s.query = b.getString(q) ?: ""
+        s.category = b.getString(c)?.takeIf { cat -> services.any { it.category == cat } }
+        s.scope = ServiceFilter.Scope.values().firstOrNull { it.name == b.getString(sc) } ?: ServiceFilter.Scope.ALL
+        s.sort = ServiceFilter.Sort.values().firstOrNull { it.name == b.getString(so) } ?: ServiceFilter.Sort.SEVERITY
+    }
+
+    private fun restore(b: Bundle) {
+        load(b, shell.overview.state, KEY_QUERY, KEY_CATEGORY, KEY_SCOPE, KEY_SORT)
+        load(b, shell.servicesPage.state, KEY_SERVICES_QUERY, KEY_SERVICES_CATEGORY, KEY_SERVICES_SCOPE, KEY_SERVICES_SORT)
+        shell.selectTab(b.getInt(KEY_TAB, AppShell.TAB_OVERVIEW), animate = false)
+        val y = b.getInt(KEY_SCROLL)
+        val scroll: ScrollView = shell.currentScroll()
+        scroll.post { scroll.scrollTo(0, y) }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!ready) return
-        dashboard.applyWidth()
-        dashboard.render()
+        shell.applyWidth()
+        shell.render()
     }
 
     /* ---------- Checks ---------- */
@@ -301,7 +271,7 @@ class MainActivity : Activity() {
         refreshing = true
         lastRefreshAt = now
         validating = true
-        dashboard.render()
+        shell.render()
         val app = applicationContext
         worker.execute {
             val result = try {
@@ -314,9 +284,9 @@ class MainActivity : Activity() {
         return true
     }
 
-    /** Pull to refresh: the spinner stays until the check lands. */
+    /** Pull to refresh: the indicator stays until the check lands. */
     fun refreshFromPull() {
-        if (!refresh(force = true, userAsked = true)) dashboard.pull.setRefreshing(false)
+        if (!refresh(force = true, userAsked = true)) shell.stopPulls()
     }
 
     private fun onChecked(result: Result<String>) {
@@ -326,56 +296,65 @@ class MainActivity : Activity() {
         result.onSuccess {
             snapshot = Snapshot.parse(it) ?: snapshot
             error = null
+            offline = false
         }.onFailure {
             error = it.message ?: "the check failed"
+            offline = it is Monitor.OfflineException
         }
-        dashboard.pull.setRefreshing(false)
-        dashboard.render()
-        search?.refreshStatuses()
+        shell.stopPulls()
+        shell.render()
+        sheet?.update()
     }
 
     /* ---------- Navigation ---------- */
 
+    fun selectTab(tab: Int) {
+        if (ready) shell.selectTab(tab, animate = true)
+    }
+
+    /** "View all" on the overview's incidents: the services page, showing every problem. */
+    fun showAllIssues() {
+        if (!ready) return
+        shell.servicesPage.showIssues()
+        shell.selectTab(AppShell.TAB_SERVICES, animate = true)
+    }
+
     fun openSearch() {
-        (search ?: SearchDialog(this).also { search = it }).open()
+        if (ready) shell.focusSearch()
     }
 
-    fun openSettings() {
-        (sheet ?: SettingsSheet(this).also { sheet = it }).open()
+    fun openSettings() = selectTab(AppShell.TAB_SETTINGS)
+
+    private fun present(next: BottomSheet) {
+        sheet?.dismissNow()
+        sheet = next
+        next.setOnDismissListener { if (sheet === next) sheet = null }
+        next.open()
     }
 
-    /** Expands a service's row and scrolls to it, closing anything on top. */
+    /** A service's details, from any card, the activity sheet or a notification. */
+    fun openService(name: String) {
+        if (!ready) return
+        val service = services.firstOrNull { it.name == name } ?: return
+        shell.overview.search.hideKeyboard()
+        shell.servicesPage.search.hideKeyboard()
+        present(ServiceSheet(this, service))
+    }
+
+    /** The bell: recent changes and whether alerts can reach this phone. */
+    fun openActivity() {
+        if (ready) present(ActivitySheet(this))
+    }
+
+    fun openFilters(state: ServiceFilter.State, onChange: () -> Unit) {
+        if (ready) present(FilterSheet(this, state, onChange))
+    }
+
+    /** A notification tap: the overview, with the service's details open on top. */
     fun jumpTo(name: String) {
         if (!ready || services.none { it.name == name }) return
-        search?.takeIf { it.isShowing }?.dismiss()
-        sheet?.takeIf { it.isShowing }?.dismiss()
-        dashboard.jumpTo(name)
-    }
-
-    /** Switches light and dark. A picture of the current screen is kept for the reveal after the restart. */
-    fun toggleTheme(origin: View?) {
-        if (!ready) return
-        val decor = window.decorView
-        try {
-            if (decor.width > 0 && decor.height > 0) {
-                val shot = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
-                decor.draw(Canvas(shot))
-                themeShot = shot
-                if (origin != null) {
-                    val at = IntArray(2)
-                    origin.getLocationInWindow(at)
-                    revealX = at[0] + origin.width / 2
-                    revealY = at[1] + origin.height / 2
-                } else {
-                    revealX = decor.width - dp(48)
-                    revealY = dp(48)
-                }
-            }
-        } catch (t: Throwable) {
-            themeShot = null // out of memory or a view that can't draw: switch without the reveal
-        }
-        Store.saveTheme(this, if (palette.dark) Store.THEME_LIGHT else Store.THEME_DARK)
-        recreate()
+        shell.selectTab(AppShell.TAB_OVERVIEW, animate = false)
+        openService(name)
     }
 
     fun updateSettings(change: (NotifySettings) -> Unit) {
@@ -386,17 +365,18 @@ class MainActivity : Activity() {
         Scheduler.sync(this)
         // Unfollowing a service, or turning alerts off, takes its alert off the screen right away.
         Notifier.clearUnfollowed(this, settings, services)
-        dashboard.render()
+        if (!ready) return
+        shell.render()
         sheet?.update()
     }
 
     fun toggleMuted(name: String) = updateSettings { if (!it.muted.remove(name)) it.muted.add(name) }
 
-    fun flash(message: String) {
-        if (!ready || search?.isShowing == true || sheet?.isShowing == true) {
+    fun flash(message: String, actionLabel: String? = null, action: (() -> Unit)? = null) {
+        if (!ready || sheet?.isShowing == true) {
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         } else {
-            dashboard.flash(message)
+            shell.flash(message, actionLabel, action)
         }
     }
 
@@ -412,6 +392,17 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Back from another tab returns to the overview before it leaves the app. */
+    @Deprecated("Still the way to intercept Back without AndroidX on every supported version")
+    override fun onBackPressed() {
+        if (ready && shell.tab != AppShell.TAB_OVERVIEW) {
+            shell.selectTab(AppShell.TAB_OVERVIEW, animate = true)
+            return
+        }
+        @Suppress("DEPRECATION")
+        super.onBackPressed()
+    }
+
     /* ---------- Keyboard shortcuts, for phones and tablets with a keyboard attached ---------- */
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -421,18 +412,22 @@ class MainActivity : Activity() {
             return true
         }
         if (event.isCtrlPressed || event.isMetaPressed || event.isAltPressed) return super.onKeyDown(keyCode, event)
-        val row = dashboard.focusedRow()
+        // Letters typed into a search field are text, not shortcuts.
+        if (currentFocus is android.widget.EditText) return super.onKeyDown(keyCode, event)
         when (keyCode) {
             KeyEvent.KEYCODE_SLASH -> openSearch()
-            KeyEvent.KEYCODE_J -> dashboard.moveFocus(1)
-            KeyEvent.KEYCODE_K -> dashboard.moveFocus(-1)
+            KeyEvent.KEYCODE_J -> shell.moveFocus(1)
+            KeyEvent.KEYCODE_K -> shell.moveFocus(-1)
             KeyEvent.KEYCODE_R -> {
                 refresh(force = true, userAsked = true)
                 flash("Refreshing statuses")
             }
-            KeyEvent.KEYCODE_T -> toggleTheme(null)
-            KeyEvent.KEYCODE_O -> if (row != null) openExternal(row.service.url) else return super.onKeyDown(keyCode, event)
-            KeyEvent.KEYCODE_ESCAPE -> if (row != null && row.expanded) row.setExpanded(false, animate = true) else return super.onKeyDown(keyCode, event)
+            KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4 ->
+                shell.selectTab(keyCode - KeyEvent.KEYCODE_1, animate = true)
+            KeyEvent.KEYCODE_O -> {
+                val name = shell.focusedService() ?: return super.onKeyDown(keyCode, event)
+                services.firstOrNull { it.name == name }?.let { openExternal(it.url) }
+            }
             else -> return super.onKeyDown(keyCode, event)
         }
         return true
@@ -440,19 +435,18 @@ class MainActivity : Activity() {
 
     /* ---------- Crash report ---------- */
 
-    /** Shown instead of the dashboard after a crash, so the report can be copied and sent. Plain views only. */
+    /** Shown instead of the app after a crash, so the report can be copied and sent. Plain views only. */
     private fun showCrash(report: String) {
-        val pad = dp(16)
+        val pad = dp(Tokens.Space.SCREEN)
         val page = column().apply {
-            setBackgroundColor(Color.WHITE)
-            setPadding(pad, pad, pad, pad)
+            setBackgroundColor(Tokens.Color.BG)
+            setPadding(pad, pad + dp(24), pad, pad)
         }
-        page.addView(text("Outage Map closed unexpectedly last time", 18f, Color.BLACK, Fonts.semibold))
+        page.addView(text("Outage Map closed unexpectedly last time", Tokens.Type.SHEET_TITLE, Tokens.Color.TEXT))
         page.addView(text("Copy this report and send it to the developer, then tap Continue to open the app.",
-                14f, 0xFF59636E.toInt()), lp().margins(top = dp(8)))
+                Tokens.Type.BODY_SM, Tokens.Color.TEXT_SECONDARY), lp().margins(top = dp(8)))
         val buttons = row()
-        buttons.addView(Button(this).apply {
-            text = "Copy report"
+        buttons.addView(button("Copy report", ButtonStyle.PRIMARY).apply {
             setOnClickListener {
                 try {
                     (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
@@ -463,15 +457,17 @@ class MainActivity : Activity() {
                 }
             }
         })
-        buttons.addView(Button(this).apply {
-            text = "Continue"
+        buttons.addView(button("Continue", ButtonStyle.SECONDARY).apply {
             setOnClickListener { recreate() }
         }, lp(WRAP, WRAP).margins(start = dp(8)))
         page.addView(buttons, lp().margins(top = dp(12)))
         val scroll = ScrollView(this)
-        scroll.addView(text(report, 12f, Color.BLACK, Fonts.mono).apply { setTextIsSelectable(true) })
+        scroll.background = surface(Tokens.Radius.LG)
+        scroll.setPadding(dp(12), dp(12), dp(12), dp(12))
+        scroll.addView(text(report, Tokens.Type.MONO, Tokens.Color.TEXT_SECONDARY).apply { setTextIsSelectable(true) })
         page.addView(scroll, lp(MATCH, 0, 1f).margins(top = dp(12)))
         setContentView(page)
+        window.edgeToEdge()
     }
 
     /* ---------- Notification permission ---------- */
@@ -511,7 +507,7 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQUEST_NOTIFICATIONS || !ready) return
         readDevice()
-        dashboard.render()
+        shell.render()
         sheet?.update()
     }
 

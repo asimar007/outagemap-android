@@ -27,6 +27,7 @@ object AppTests {
         notificationText()
         checker()
         screen()
+        filters()
         catalog(args.getOrNull(0))
 
         println("$passed passed, ${failures.size} failed")
@@ -434,6 +435,75 @@ object AppTests {
         eq("search: empty matches all", 1.0, StatusMeta.searchScore("  ", listOf("GitHub")))
     }
 
+    /* ---------- What the screens list, and in what order (ServiceFilter) ---------- */
+
+    private fun filters() {
+        val OP = Status.OPERATIONAL
+        val svc = listOf(
+                ServiceInfo("Zeta", "Cloud", "https://z", "https://z/x", "statuspage"),
+                ServiceInfo("Alpha", "AI", "https://a", "https://a/x", "statuspage"),
+                ServiceInfo("Mid", "Developer Tools", "https://m", "https://m/x", "statuspage"),
+                ServiceInfo("Gone", "Email", "https://g", "https://g/x", "statuspage"),
+                ServiceInfo("Down", "Cloud", "https://d", "https://d/x", "statuspage"),
+                ServiceInfo("Slow", "AI", "https://s", "https://s/x", "statuspage"),
+                ServiceInfo("Fix", "Databases", "https://f", "https://f/x", "statuspage"))
+        val statuses = mapOf("Zeta" to OP, "Alpha" to OP, "Mid" to OP, "Gone" to Status.FETCH_FAILED,
+                "Down" to Status.OUTAGE, "Slow" to Status.DEGRADED, "Fix" to Status.MAINTENANCE)
+        fun names(l: List<ServiceInfo>) = l.joinToString(",") { it.name }
+        fun run(state: ServiceFilter.State, st: Map<String, String>? = statuses) = names(ServiceFilter.apply(svc, st, state))
+
+        eq("filter: default is worst first, catalog order within a status, no data last",
+                "Down,Slow,Fix,Zeta,Alpha,Mid,Gone", run(ServiceFilter.State()))
+        eq("filter: by name", "Alpha,Down,Fix,Gone,Mid,Slow,Zeta", run(ServiceFilter.State(sort = ServiceFilter.Sort.NAME)))
+        eq("filter: category", "Down,Zeta", run(ServiceFilter.State(category = "Cloud")))
+        eq("filter: issues are outages, degradations and maintenance", "Down,Slow,Fix",
+                run(ServiceFilter.State(scope = ServiceFilter.Scope.ISSUES)))
+        eq("filter: one status", "Slow", run(ServiceFilter.State(scope = ServiceFilter.Scope.DEGRADED)))
+        eq("filter: no data", "Gone", run(ServiceFilter.State(scope = ServiceFilter.Scope.NO_DATA)))
+        eq("filter: operational", "Zeta,Alpha,Mid", run(ServiceFilter.State(scope = ServiceFilter.Scope.OPERATIONAL)))
+        eq("filter: a missing status counts as no data", "Gone,Fix",
+                run(ServiceFilter.State(scope = ServiceFilter.Scope.NO_DATA), statuses - "Fix"))
+        eq("filter: search ranks name prefix, then category, then substring", "Alpha,Slow,Zeta",
+                run(ServiceFilter.State(query = "a")))
+        eq("filter: equal search scores fall back to the sort (worst first)", "Down,Zeta", run(ServiceFilter.State(query = "cl")))
+        eq("filter: search by name prefix", "Slow", run(ServiceFilter.State(query = "s")))
+        eq("filter: search matches a category word", "Mid", run(ServiceFilter.State(query = "tools")))
+        eq("filter: search with no match", "", run(ServiceFilter.State(query = "zzz")))
+        eq("filter: category and status together", "Down", run(ServiceFilter.State(category = "Cloud", scope = ServiceFilter.Scope.ISSUES)))
+        eq("filter: while loading, search and category apply", "Zeta,Down", run(ServiceFilter.State(category = "Cloud"), null))
+        eq("filter: while loading, a status scope shows nothing", "", run(ServiceFilter.State(scope = ServiceFilter.Scope.ISSUES), null))
+
+        val st = ServiceFilter.State(query = "x", category = "AI", scope = ServiceFilter.Scope.OUTAGE, sort = ServiceFilter.Sort.NAME)
+        check("state: not default", !st.isDefault && st.hasSheetFilters)
+        st.reset()
+        check("state: reset", st.isDefault && !st.hasSheetFilters)
+        check("state: search alone isn't a sheet filter", ServiceFilter.State(query = "a").let { !it.isDefault && !it.hasSheetFilters })
+
+        eq("chips: preferred categories first, under short names, then the rest",
+                "Cloud,AI,Dev Tools,Database,Email", ServiceFilter.chipCategories(svc).joinToString(",") { ServiceFilter.chipLabel(it) })
+        eq("chip label: unknown categories keep their name", "Payments", ServiceFilter.chipLabel("Payments"))
+
+        eq("counts per scope", "7,3,1,1,1,3,1", ServiceFilter.Scope.values().filter { it != ServiceFilter.Scope.ALL }
+                .let { listOf(ServiceFilter.Scope.ALL) + it }.joinToString(",") { ServiceFilter.count(it, svc, statuses).toString() })
+        eq("counts while loading: only all", "7,0", "${ServiceFilter.count(ServiceFilter.Scope.ALL, svc, null)},${ServiceFilter.count(ServiceFilter.Scope.ISSUES, svc, null)}")
+        eq("metric scopes", "OUTAGE,DEGRADED,MAINTENANCE,OPERATIONAL,null",
+                listOf(Status.OUTAGE, Status.DEGRADED, Status.MAINTENANCE, OP, Status.FETCH_FAILED).joinToString(",") { "${ServiceFilter.scopeFor(it)}" })
+
+        val changes = mapOf("Zeta" to AlertRules.Change(Status.DEGRADED, 100), "Down" to AlertRules.Change(OP, 300),
+                "Removed" to AlertRules.Change(OP, 500))
+        eq("recent changes: newest first, only known services", "Down,Zeta",
+                ServiceFilter.recentChanges(svc, changes).joinToString(",") { it.first.name })
+
+        eq("compact labels", "Operational|Degraded|Outage|Maintenance|No data|No data",
+                listOf(OP, Status.DEGRADED, Status.OUTAGE, Status.MAINTENANCE, Status.FETCH_FAILED, null).joinToString("|") { StatusMeta.compactLabel(it) })
+        fun mon(h: Boolean, f: Boolean, o: Boolean) = StatusMeta.monitoring(h, f, o).let { "${it.label}|${it.tone}" }
+        eq("monitoring: live", "Monitoring active|operational", mon(true, false, false))
+        eq("monitoring: first check", "Connecting|fetch_failed", mon(false, false, false))
+        eq("monitoring: offline", "Offline|degraded", mon(true, true, true))
+        eq("monitoring: refresh failed", "Refresh failed|degraded", mon(true, true, false))
+        eq("monitoring: nothing reached", "Can't reach status pages|degraded", mon(false, true, false))
+    }
+
     /* ---------- The real service list ---------- */
 
     private fun catalog(servicesJson: String?) {
@@ -450,5 +520,10 @@ object AppTests {
         eq("unique names", 53, list.map { it.name }.toSet().size)
         eq("unique notification ids", 53, list.map { NotificationText.idFor(it.name) }.toSet().size)
         eq("www. is dropped from hosts", "vercel-status.com", list.first { it.name == "Vercel" }.host())
+        val chips = ServiceFilter.chipCategories(list)
+        eq("chips start with the design's categories", "Cloud,AI,Dev Tools,Database,Communication,CDN",
+                chips.take(6).joinToString(",") { ServiceFilter.chipLabel(it) })
+        eq("chips reach every category", list.map { it.category }.toSet(), chips.toSet())
+        check("every service has a logo name", list.all { it.name.isNotEmpty() })
     }
 }

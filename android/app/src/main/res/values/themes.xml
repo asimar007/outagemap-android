@@ -1,17 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Edge to edge: the app draws behind the status and navigation bars (MainActivity applies the insets). -->
-    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/page</item>
-        <item name="android:colorAccent">@color/primary</item>
-        <item name="android:colorPrimary">@color/primary</item>
-        <item name="android:colorControlActivated">@color/primary</item>
+    <!--
+      Dark only. Edge to edge: the app draws behind the status and navigation bars (AppShell applies the insets).
+      The window is the app background from the first frame, so launch never flashes white.
+    -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:colorBackground">@color/window_background</item>
+        <item name="android:colorAccent">@color/text_primary</item>
+        <item name="android:colorPrimary">@color/window_background</item>
+        <item name="android:colorControlActivated">@color/text_primary</item>
+        <item name="android:colorControlNormal">@color/text_muted</item>
+        <item name="android:textColorHighlight">#40FAFAFA</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 
-    <!-- The notification settings sheet: a transparent full-screen window that draws its own scrim and sheet. -->
+    <!-- Bottom sheets: a transparent full-screen window that draws its own scrim and sheet. -->
     <style name="SheetTheme" parent="AppTheme">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

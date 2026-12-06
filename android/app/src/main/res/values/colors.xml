@@ -1,48 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-      Material 3 roles. On Android 12 and newer, Palette (Ui.kt) replaces the accent and
-      surface roles with the phone's wallpaper colours; these are the fallback.
-      Light: cards sit on a soft grey page. values-night holds the dark set.
+      The app's colours live in Tokens.kt (Tokens.Color). These are only the few the system needs
+      before any code runs: the window behind the first frame, and the launcher icon.
     -->
-    <color name="primary">#4355B9</color>
-    <color name="on_primary">#FFFFFF</color>
-    <color name="primary_container">#DEE0FF</color>
-    <color name="on_primary_container">#00105C</color>
-    <color name="secondary_container">#E0E1F9</color>
-    <color name="on_secondary_container">#181A2C</color>
-    <color name="page">#F0F0F5</color>
-    <color name="card">#FCFCFF</color>
-    <color name="card_high">#E6E6EC</color>
-    <color name="bar_scrolled">#E7E7ED</color>
-    <color name="on_surface">#1A1B20</color>
-    <color name="on_surface_variant">#45464F</color>
-    <color name="outline">#767680</color>
-    <color name="outline_variant">#C6C5D0</color>
-    <color name="inverse_surface">#2F3036</color>
-    <color name="inverse_on_surface">#F1F0F7</color>
+    <color name="window_background">#09090B</color>
+    <color name="text_primary">#FAFAFA</color>
+    <color name="text_muted">#71717A</color>
 
     <!--
-      Status colours are the same on every phone: colour means status.
-      *_fg: text and glyphs on the page. *_container / *_on: a tinted fill and the text on it.
+      Logo fills that follow the theme: currentColor, and the dark: classes in web/components/icons.
+      The app always reads the values-night set; notifications draw logos on a white disc with these.
     -->
-    <color name="ok_fg">#177233</color>
-    <color name="ok_container">#D8F5DF</color>
-    <color name="ok_on">#0B4220</color>
-    <color name="warn_fg">#875A00</color>
-    <color name="warn_container">#FFF0C4</color>
-    <color name="warn_on">#4A3200</color>
-    <color name="down_fg">#CF222E</color>
-    <color name="down_container">#FFE0DD</color>
-    <color name="down_on">#73070F</color>
-    <color name="maint_fg">#0969DA</color>
-    <color name="maint_container">#DCE9FF</color>
-    <color name="maint_on">#0A3069</color>
-    <color name="unknown_fg">#5C636D</color>
-    <color name="unknown_container">#E4E7EC</color>
-    <color name="unknown_on">#2F363D</color>
-
-    <!-- Logo fills that follow the theme: currentColor, and the dark: classes in web/components/icons -->
     <color name="logo_fg">#1F2328</color>
     <color name="logo_black_white">#000000</color>
     <color name="logo_neutral_white">#171717</color>

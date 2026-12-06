@@ -16,10 +16,14 @@ object Store {
     private const val KEY_SNAPSHOT_AT = "snapshotAt"
     private const val KEY_PERMISSION_ASKED = "notificationPermissionAsked"
     private const val KEY_THEME = "theme"
+    private const val KEY_VIEW = "overviewView"
 
     const val THEME_SYSTEM = "system"
     const val THEME_LIGHT = "light"
     const val THEME_DARK = "dark"
+
+    const val VIEW_GRID = "grid"
+    const val VIEW_LIST = "list"
 
     private fun prefs(c: Context): SharedPreferences =
         (c.applicationContext ?: c).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -52,7 +56,17 @@ object Store {
         prefs(c).edit().putBoolean(KEY_PERMISSION_ASKED, true).commit()
     }
 
-    /** "system" (follow the phone), "light" or "dark": the in-app theme switch. */
+    /** How the overview shows the services without incidents: "grid" (the default) or "list". */
+    fun viewMode(c: Context): String = if (prefs(c).getString(KEY_VIEW, VIEW_GRID) == VIEW_LIST) VIEW_LIST else VIEW_GRID
+
+    fun saveViewMode(c: Context, mode: String) {
+        prefs(c).edit().putString(KEY_VIEW, mode).apply()
+    }
+
+    /**
+     * "system", "light" or "dark": the theme switch of versions before 3.0. The app is now always
+     * dark; the key is kept so nothing a user saved is lost.
+     */
     fun theme(c: Context): String = when (val t = prefs(c).getString(KEY_THEME, THEME_SYSTEM)) {
         THEME_LIGHT, THEME_DARK -> t
         else -> THEME_SYSTEM

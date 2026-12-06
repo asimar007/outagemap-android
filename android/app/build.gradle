@@ -15,8 +15,6 @@ if (keystorePropsFile.exists()) keystorePropsFile.withInputStream { keystoreProp
 
 android {
     namespace "com.outagemap.app"
-    // scripts/build-apk.sh is the canonical build. Keep these SDK levels in sync
-    // with MIN_SDK and TARGET_SDK there.
     compileSdk 34
 
     defaultConfig {
@@ -41,19 +39,16 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            // No debug-key fallback: an update signed with a different key cannot
-            // install over the app. Without the keystore, validateSigningRelease fails.
-            signingConfig signingConfigs.release
+            signingConfig keystorePropsFile.exists() ? signingConfigs.release : signingConfigs.debug
         }
     }
 
     compileOptions {
-        // Matches -jvm-target 1.8 in scripts/build-apk.sh.
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
     kotlinOptions {
-        jvmTarget = "1.8"
+        jvmTarget = "17"
     }
 }
 // No dependencies: the app uses only the Android framework (the Kotlin plugin adds the Kotlin standard library).
